@@ -972,6 +972,22 @@ if (qs.get("street") !== "0") {
     horse.position.set(1.85, 0, 0); g.add(horse);
     g.position.set(9.5, 0, -3.4); g.rotation.y = Math.PI; scene.add(g);
   }
+  // street-name plates on the kerb (downtown Cairo names)
+  {
+    const names = ['شارع طلعت حرب', 'شارع قصر النيل', 'شارع عبد الخالق ثروت', 'شارع رمسيس', 'شارع عماد الدين', 'شارع شريف', 'شارع الجمهورية'];
+    const plateMat = (txt) => new THREE.MeshStandardMaterial({ map: signTex(txt, '#0d5c3a', '#f2f6ee'), roughness: 0.6, emissive: 0xffffff, emissiveMap: signTex(txt, '#0d5c3a', '#f2f6ee'), emissiveIntensity: 0.18 });
+    let i = 0;
+    for (let x = -56; x <= 60; x += 26) {
+      const side = (i % 2) ? -1 : 1;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.6, 8), new THREE.MeshStandardMaterial({ color: 0x3b4046, metalness: 0.6, roughness: 0.5 }));
+      pole.position.set(x, 1.3, side * (ROAD_W / 2 + 0.55)); scene.add(pole);
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.42), plateMat(names[i % names.length]));
+      plate.position.set(x, 2.45, side * (ROAD_W / 2 + 0.55));
+      plate.rotation.y = side > 0 ? Math.PI : 0;
+      scene.add(plate);
+      i++;
+    }
+  }
   // speed bumps + kerb stones
   {
     const bumpMat = new THREE.MeshStandardMaterial({ color: 0x2a2c2f, roughness: 0.9 });

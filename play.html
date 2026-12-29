@@ -16,8 +16,12 @@ import { RoundedBoxGeometry } from './RoundedBoxGeometry.js';
 import { GLTFLoader } from './GLTFLoader.js';
 
 const qs = new URLSearchParams(location.search);
-const MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-const DPR = Math.min(window.devicePixelRatio || 1, MOBILE ? 1 : 2);
+let QUALITY = 'med';
+try { QUALITY = qs.get('q') || localStorage.getItem('microbus.quality') || 'med'; } catch (e) {}
+const QF = QUALITY === 'high' ? { dpr: 2, shadow: true, cars: 99, fog: [95, 300] }
+        : QUALITY === 'low' ? { dpr: 1, shadow: false, cars: 4, fog: [55, 140] }
+        : { dpr: 1.35, shadow: false, cars: 7, fog: [75, 210] };
+const DPR = Math.min(window.devicePixelRatio || 1, QF.dpr);
 const W = Math.round(window.innerWidth * DPR), H = Math.round(window.innerHeight * DPR);
 
 const renderer = new THREE.WebGLRenderer({ antialias: qs.get('aa') ? qs.get('aa') !== '0' : !MOBILE, preserveDrawingBuffer: !MOBILE, powerPreference: 'high-performance' });
@@ -25,7 +29,7 @@ renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.setPixelRatio(DPR);
 renderer.domElement.style.width = window.innerWidth + 'px';
 renderer.domElement.style.height = window.innerHeight + 'px';
-renderer.shadowMap.enabled = !MOBILE && !qs.get('noshadow');
+renderer.shadowMap.enabled = QF.shadow && !qs.get('noshadow');
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -879,7 +883,8 @@ if (qs.get('street')) {
     car.position.set(x, 0, z); car.rotation.y = rotY; scene.add(car); return car;
   }
   function buildTraffic() {
-    const parked = [[-34, 1, 'sedan'], [-48, 1, 'suv'], [22, -1, 'taxi'], [36, -1, 'sedan'], [50, 1, 'van'], [-62, -1, 'truck-flat'], [64, 1, 'hatchback-sports'], [-20, -1, 'delivery']];
+    const parkedAll = [[-34, 1, 'sedan'], [-48, 1, 'suv'], [22, -1, 'taxi'], [36, -1, 'sedan'], [50, 1, 'van'], [-62, -1, 'truck-flat'], [64, 1, 'hatchback-sports'], [-20, -1, 'delivery']];
+    const parked = parkedAll.slice(0, Math.max(3, Math.min(parkedAll.length, QF.cars)));
     for (const [px, side, kind] of parked) {
       placeCar(kind, px, side * (ROAD_W / 2 - 1.15), side > 0 ? Math.PI : 0, carColors[Math.floor(Math.random() * carColors.length)]);
     }
@@ -925,7 +930,7 @@ if (qs.get('street')) {
     for (let t = 0; t <= 10; t++) { const u = t / 10; pts2.push(new THREE.Vector3(x, 7.0 - Math.sin(u * Math.PI) * 0.7, (u - 0.5) * (ROAD_W + 4))); }
     scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts2), wireMat));
   }
-  scene.fog = new THREE.Fog(0xd7dcdc, 95, 300);
+  scene.fog = new THREE.Fog(0xd7dcdc, QF.fog[0], QF.fog[1]);
   van.position.set(0, 0, -1.0);
   camera.fov = 42; camera.updateProjectionMatrix();
   const sox = parseFloat(qs.get('cx') || 'NaN');

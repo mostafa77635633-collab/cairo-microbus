@@ -187,9 +187,6 @@
   const applyTrans = (t) => {
     S.trans = t; localStorage.setItem('microbus.trans', t);
     startScreen.classList.remove('show');
-    // the player already chose the gearbox: engine running, ready to drive (auto = D, manual = N until clutch + 1st)
-    S.engine = true; S.lock = false; S.rpm = 780;
-    if (t === 'auto') S.gear = 'D'; else S.mgear = 'N';
     $('clutch').style.display = t === 'manual' ? 'flex' : 'none';
     const gr = document.querySelector('.gear');
     if (gr) gr.innerHTML = t === 'manual'
@@ -199,6 +196,27 @@
     paint();
   };
   startScreen.querySelectorAll('.pick').forEach(b => b.addEventListener('click', () => applyTrans(b.dataset.trans)));
+  // graphics quality: three levels, remembered on the device
+  {
+    const cur = (() => { try { return localStorage.getItem('microbus.quality') || 'med'; } catch (e) { return 'med'; } })();
+    const box = document.createElement('div');
+    box.style.cssText = 'display:flex;gap:8px;justify-content:center;margin-top:14px';
+    const lbl = document.createElement('div');
+    lbl.textContent = 'جودة الجرافيك';
+    lbl.style.cssText = 'font-size:12px;color:#8ba3b5;margin-bottom:6px;text-align:center';
+    const wrap = document.createElement('div');
+    wrap.appendChild(lbl);
+    [['high', 'عالي'], ['med', 'متوسط'], ['low', 'قليل']].forEach(([k, name]) => {
+      const b = document.createElement('button');
+      b.textContent = name;
+      b.style.cssText = 'padding:9px 14px;border-radius:11px;border:1px solid ' + (cur === k ? '#2ee08a' : '#2a3947') +
+        ';background:' + (cur === k ? '#0f2a20' : '#0d141a') + ';color:' + (cur === k ? '#c9ffe4' : '#c7d6e2') + ';font:600 13px system-ui,sans-serif';
+      b.onclick = () => { try { localStorage.setItem('microbus.quality', k); } catch (e) {} location.reload(); };
+      wrap.appendChild(b);
+    });
+    box.appendChild(wrap);
+    startScreen.querySelector('.card').appendChild(box);
+  }
 
 
   const $ = (id) => document.getElementById(id);

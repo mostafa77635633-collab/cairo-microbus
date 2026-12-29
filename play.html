@@ -756,7 +756,7 @@ if (qs.get('solo')) { for (const c of van.children) if (c !== body) c.visible = 
 if (qs.get('nogr')) ground.visible = false;
 
 // ================= CAIRO STREET =================
-if (qs.get('street')) {
+if (qs.get("street") !== "0") {
   const ROAD_W = 9.0;
   const kerbMat = new THREE.MeshStandardMaterial({ color: 0x9d9a92, roughness: 0.9 });
   const walkMat = new THREE.MeshStandardMaterial({ color: 0x7c786f, roughness: 0.95, normalMap: tNorm, normalScale: new THREE.Vector2(0.35, 0.35) });

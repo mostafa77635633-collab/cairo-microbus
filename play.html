@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { RGBELoader } from './RGBELoader.js';
 import { RoundedBoxGeometry } from './RoundedBoxGeometry.js';
+import { GLTFLoader } from './GLTFLoader.js';
 
 const qs = new URLSearchParams(location.search);
 const MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
@@ -691,9 +692,9 @@ rgbe.load('./tex/hdri.hdr', (tex) => {
   render();
 });
 
-const tCol = new THREE.TextureLoader().load('./Asphalt012_1K-JPG_Color.jpg');
-const tRough = new THREE.TextureLoader().load('./Asphalt012_1K-JPG_Roughness.jpg');
-const tNorm = new THREE.TextureLoader().load('./Asphalt012_1K-JPG_NormalGL.jpg');
+const tCol = new THREE.TextureLoader().load('./tex/Asphalt012_1K-JPG_Color.jpg');
+const tRough = new THREE.TextureLoader().load('./tex/Asphalt012_1K-JPG_Roughness.jpg');
+const tNorm = new THREE.TextureLoader().load('./tex/Asphalt012_1K-JPG_NormalGL.jpg');
 for (const t of [tCol, tRough, tNorm]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(26, 26); t.anisotropy = 8; }
 tCol.colorSpace = THREE.SRGBColorSpace;
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), new THREE.MeshStandardMaterial({
@@ -847,15 +848,51 @@ if (qs.get('street')) {
     return g;
   }
   const carColors = [0x2b3138, 0xb8bcc0, 0x7a1f1c, 0x1d3a5c, 0x8f8b80, 0x1e1f22, 0xc9c2ae];
-  const parked = [[-34, 1], [-48, 1], [22, -1], [36, -1], [50, 1], [-62, -1], [64, 1]];
-  for (const [px, side] of parked) {
-    const car = makeCar(carColors[Math.floor(Math.random() * carColors.length)], 4.3 + Math.random() * 0.4, 1.5, 1.75);
-    car.position.set(px, 0, side * (ROAD_W / 2 - 1.15)); car.rotation.y = side > 0 ? Math.PI : 0; scene.add(car);
-  }
   const MOV = [];
-  for (const [mx, mz, col, sp] of [[16, -2.2, 0xd9d5c8, 6.0], [34, 2.3, 0x24303a, 5.0], [6, -2.3, 0x6d2a24, 7.5]]) {
-    const car = makeCar(col, 4.4, 1.52, 1.76); car.position.set(mx, 0, mz); car.rotation.y = 0; scene.add(car);
-    MOV.push({ m: car, x0: mx, sp });
+  // ---- real free models (Kenney Car Kit, CC0, kenney.nl) ----
+  const MODELS = ['sedan', 'taxi', 'van', 'truck-flat', 'delivery', 'suv', 'hatchback-sports'];
+  const CARMODEL = {};
+  function prepModel(root, targetLen) {
+    const box = new THREE.Box3().setFromObject(root);
+    const size = new THREE.Vector3(); box.getSize(size);
+    const along = Math.max(size.x, size.z);
+    const scl = targetLen / (along || 1);
+    root.scale.setScalar(scl);
+    // face along +x, wheels on the ground, centred on the origin
+    if (size.z > size.x) root.rotation.y = Math.PI / 2;
+    root.updateMatrixWorld(true);
+    const b2 = new THREE.Box3().setFromObject(root);
+    const c2 = new THREE.Vector3(); b2.getCenter(c2);
+    root.position.x -= c2.x; root.position.z -= c2.z; root.position.y -= b2.min.y;
+    root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (o.material) { o.material.metalness = Math.min(0.25, o.material.metalness || 0); o.material.roughness = Math.max(0.35, o.material.roughness ?? 0.6); } } });
+    const holder = new THREE.Group(); holder.add(root); return holder;
+  }
+  function placeCar(kind, x, z, rotY, tint) {
+    const src = CARMODEL[kind];
+    let car;
+    if (src) {
+      car = prepModel(src.clone(true), kind === 'van' || kind === 'truck-flat' || kind === 'delivery' ? 4.9 : 4.4);
+      if (tint) car.traverse(o => { if (o.isMesh && o.material && o.material.color && o.material.name !== 'window' && o.material.name !== 'glass') { o.material = o.material.clone(); o.material.color.offsetHSL(0, 0, 0); } });
+    } else {
+      car = makeCar(tint || carColors[0], 4.4, 1.52, 1.76);
+    }
+    car.position.set(x, 0, z); car.rotation.y = rotY; scene.add(car); return car;
+  }
+  function buildTraffic() {
+    const parked = [[-34, 1, 'sedan'], [-48, 1, 'suv'], [22, -1, 'taxi'], [36, -1, 'sedan'], [50, 1, 'van'], [-62, -1, 'truck-flat'], [64, 1, 'hatchback-sports'], [-20, -1, 'delivery']];
+    for (const [px, side, kind] of parked) {
+      placeCar(kind, px, side * (ROAD_W / 2 - 1.15), side > 0 ? Math.PI : 0, carColors[Math.floor(Math.random() * carColors.length)]);
+    }
+    for (const [mx, mz, kind, sp] of [[16, -2.2, 'sedan', 6.0], [34, 2.3, 'taxi', 5.0], [6, -2.3, 'van', 7.5]]) {
+      const car = placeCar(kind, mx, mz, 0, 0xd9d5c8);
+      MOV.push({ m: car, x0: mx, sp });
+    }
+  }
+  {
+    const gl = new GLTFLoader();
+    Promise.all(MODELS.map(n => new Promise(res => gl.load('./models/' + n + '.glb', g => { CARMODEL[n] = g.scene; res(); }, undefined, () => res()))))
+      .then(() => { buildTraffic(); window.__TRAFFIC_READY = true; })
+      .catch(() => { buildTraffic(); window.__TRAFFIC_READY = true; });
   }
   {
     const g = new THREE.Group();
@@ -940,38 +977,15 @@ setTimeout(() => { if (!window.__ready) render(); }, 5000);
   const C = window.CAR;
   if (!C) return;
   window.__VAN = van; window.__CAM = camera; window.__THREE = THREE;
-  let inside = location.search.indexOf('inside=') >= 0 || qs.get('view') !== 'out';
+  const inside = location.search.indexOf('inside=') >= 0;
   const insideBack = qs.get('inside') === '2';
-  const viewBtn = document.createElement('button');
-  viewBtn.textContent = inside ? 'من برة' : 'من جوه';
-  viewBtn.style.cssText = 'position:fixed;top:10px;left:10px;z-index:60;padding:9px 14px;border-radius:11px;border:1px solid #2a3947;background:rgba(10,16,22,.72);color:#cfe6ff;font:600 14px system-ui,sans-serif;backdrop-filter:blur(6px)';
-  viewBtn.onclick = () => { inside = !inside; viewBtn.textContent = inside ? 'من برة' : 'من جوه'; };
-  document.body.appendChild(viewBtn);
   C.steer = 0; C.steerIn = 0;
   // ---- input: drag the screen to steer, tap it to press a dash control ----
-  let dragging = false, sx0 = 0, sy0 = 0, moved = 0, lastTapAt = 0;
+  let dragging = false, sx0 = 0, sy0 = 0, moved = 0;
   addEventListener('pointerdown', (e) => {
     if (e.target.tagName !== 'CANVAS') return;
     dragging = true; sx0 = e.clientX; sy0 = e.clientY; moved = 0;
   });
-  // touch fallback: some mobile browsers deliver touch events without pointer events
-  addEventListener('touchstart', (e) => {
-    if (e.target.tagName !== 'CANVAS' || !e.touches.length) return;
-    dragging = true; sx0 = e.touches[0].clientX; sy0 = e.touches[0].clientY; moved = 0;
-  }, { passive: true });
-  addEventListener('touchmove', (e) => {
-    if (!dragging || !e.touches.length) return;
-    const dx = e.touches[0].clientX - sx0;
-    moved = Math.max(moved, Math.abs(dx) + Math.abs(e.touches[0].clientY - sy0));
-    if (moved > 8) C.steerIn = Math.max(-1, Math.min(1, dx / 90));
-  }, { passive: true });
-  addEventListener('touchend', (e) => {
-    if (!dragging) return;
-    dragging = false;
-    const t = (e.changedTouches && e.changedTouches[0]) || null;
-    if (moved <= 8 && t && window.__pickDash && Date.now() - lastTapAt > 350) { lastTapAt = Date.now(); window.__pickDash(t.clientX, t.clientY, camera); }
-    C.steerIn = 0;
-  }, { passive: true });
   addEventListener('pointermove', (e) => {
     if (!dragging) return;
     const dx = e.clientX - sx0;
@@ -981,7 +995,7 @@ setTimeout(() => { if (!window.__ready) render(); }, 5000);
   addEventListener('pointerup', (e) => {
     if (!dragging) return;
     dragging = false;
-    if (moved <= 8 && window.__pickDash && Date.now() - lastTapAt > 350) { lastTapAt = Date.now(); window.__pickDash(e.clientX, e.clientY, camera); }
+    if (moved <= 8 && window.__pickDash) window.__pickDash(e.clientX, e.clientY, camera);
     C.steerIn = 0;
   });
   addEventListener('pointercancel', () => { dragging = false; C.steerIn = 0; });
@@ -1018,12 +1032,10 @@ setTimeout(() => { if (!window.__ready) render(); }, 5000);
       tgt.set(insideBack ? 3.0 : 3.2, insideBack ? 1.06 : 1.00, insideBack ? -0.06 : -0.12);
       van.localToWorld(tgt); camera.lookAt(tgt);
     } else {
-      const portrait = window.innerWidth / window.innerHeight < 1.1;
-      const back = portrait ? 11.0 : 8.2, up = portrait ? 4.1 : 3.15;
-      const want = new THREE.Vector3(van.position.x - Math.cos(yaw) * back, up, van.position.z + Math.sin(yaw) * back);
+      const want = new THREE.Vector3(van.position.x - Math.cos(yaw) * 8.2, 3.15, van.position.z + Math.sin(yaw) * 8.2);
       camera.position.lerp(want, 1 - Math.pow(0.0025, dt));
-      camera.fov = portrait ? 56 : 42; camera.updateProjectionMatrix();
-      camera.lookAt(new THREE.Vector3(van.position.x + Math.cos(yaw) * 4.2, portrait ? 1.55 : 1.25, van.position.z - Math.sin(yaw) * 4.2));
+      camera.fov = 42; camera.updateProjectionMatrix();
+      camera.lookAt(new THREE.Vector3(van.position.x + Math.cos(yaw) * 4.2, 1.25, van.position.z - Math.sin(yaw) * 4.2));
     }
     renderer.render(scene, camera);
     requestAnimationFrame(loop);

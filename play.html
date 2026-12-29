@@ -784,6 +784,18 @@ if (qs.get("street") !== "0") {
     }
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
   }
+  const shopNames = ['بقالة الأسطى حسن', 'كشري التحرير', 'ميكانيكا سيد', 'عصير القصب', 'جزارة الحاج رمضان', 'مكتبة النور', 'حلاق الأسطى عبده', 'مخبز أبو خالد', 'قطع غيار تويوتا', 'قهوة النصر', 'مطعم فول وطعمية', 'صيدلية الرحمة'];
+  function signTex(name, bg, fg) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = bg; g.fillRect(0, 0, 512, 128);
+    g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, 0, 512, 10);
+    g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = fg; g.font = 'bold 58px "Noto Kufi Arabic", "Segoe UI", Tahoma, sans-serif';
+    g.fillText(name, 256, 70);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  const signBgs = ['#1f6f4a', '#b8322a', '#1c4e80', '#c9a227', '#6b2d6b', '#20242a'];
   const bColors = ['#c9b79a', '#bda98d', '#d5c9b2', '#b0a48f', '#cbbda4', '#9c7f66', '#8f8577'];
   for (let side of [1, -1]) {
     let x = -66;
@@ -808,9 +820,13 @@ if (qs.get("street") !== "0") {
       shop.position.set(x + w / 2, 1.35, side * (ROAD_W / 2 + 4.4)); scene.add(shop);
       const awn = new THREE.Mesh(new THREE.BoxGeometry(w * 0.92, 0.08, 1.5), new THREE.MeshStandardMaterial({ color: [0x9c3b32, 0x2f6b4f, 0x2c4d7a][Math.floor(Math.random() * 3)], roughness: 0.85 }));
       awn.position.set(x + w / 2, 2.75, side * (ROAD_W / 2 + 3.75)); awn.rotation.x = side * 0.12; awn.castShadow = true; scene.add(awn);
-      const signC = [0xc0392b, 0x1f6f4a, 0x1c4e80, 0xc9a227, 0x7a3b8f][Math.floor(Math.random() * 5)];
-      const sign = new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, 0.52, 0.10), new THREE.MeshStandardMaterial({ color: signC, roughness: 0.65, emissive: signC, emissiveIntensity: 0.05 }));
-      sign.position.set(x + w / 2, 3.28, side * (ROAD_W / 2 + 4.32)); scene.add(sign);
+      const nm = shopNames[Math.floor(Math.random() * shopNames.length)];
+      const bgc = signBgs[Math.floor(Math.random() * signBgs.length)];
+      const st = signTex(nm, bgc, '#f7f3e6');
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.74, 0.56), new THREE.MeshStandardMaterial({ map: st, roughness: 0.6, emissive: 0xffffff, emissiveMap: st, emissiveIntensity: 0.28 }));
+      sign.position.set(x + w / 2, 3.34, side * (ROAD_W / 2 + 3.55));
+      sign.rotation.y = side > 0 ? Math.PI : 0;
+      scene.add(sign);
       x += w + 0.5 + Math.random() * 1.5;
     }
   }
@@ -900,15 +916,46 @@ if (qs.get("street") !== "0") {
       .then(() => { buildTraffic(); window.__TRAFFIC_READY = true; })
       .catch(() => { buildTraffic(); window.__TRAFFIC_READY = true; });
   }
+  // tuk-tuk: rounded cab, canvas canopy over the passenger seat, three wheels
   {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(new RoundedBoxGeometry(2.1, 0.85, 1.15, 3, 0.1), new THREE.MeshStandardMaterial({ color: 0x1f6b46, roughness: 0.5 }));
-    body.position.y = 0.62; body.castShadow = true; g.add(body);
-    const roof = new THREE.Mesh(new RoundedBoxGeometry(2.2, 0.08, 1.2, 2, 0.04), new THREE.MeshStandardMaterial({ color: 0x171a1d, roughness: 0.7 }));
-    roof.position.y = 1.62; roof.castShadow = true; g.add(roof);
-    for (const sx of [0.75, -0.7]) for (const sz of [0.5, -0.5]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.9, 0.06), new THREE.MeshStandardMaterial({ color: 0x171a1d })); p.position.set(sx, 1.15, sz); g.add(p); }
-    const w1 = wheel2(0.26, 0.16); w1.position.set(0.72, 0.26, 0); g.add(w1);
-    for (const sz of [0.52, -0.52]) { const w2 = wheel2(0.24, 0.14); w2.position.set(-0.78, 0.24, sz); g.add(w2); }
+    const paint = new THREE.MeshPhysicalMaterial({ color: 0x1f6b46, metalness: 0.2, roughness: 0.35, clearcoat: 0.6 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.7 });
+    const canvasMat = new THREE.MeshStandardMaterial({ color: 0xb8322a, roughness: 0.9, side: THREE.DoubleSide });
+    // cab shell
+    const shell = new THREE.Mesh(new RoundedBoxGeometry(1.15, 0.86, 1.02, 4, 0.16), paint);
+    shell.position.set(0.42, 0.66, 0); shell.castShadow = true; g.add(shell);
+    const nose = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.5, 0.92, 4, 0.14), paint);
+    nose.position.set(1.05, 0.55, 0); nose.castShadow = true; g.add(nose);
+    // windscreen + side openings
+    const ws = new THREE.Mesh(new RoundedBoxGeometry(0.06, 0.44, 0.86, 3, 0.05), glassMat);
+    ws.position.set(1.0, 1.02, 0); ws.rotation.z = 0.18; g.add(ws);
+    for (const sz of [0.5, -0.5]) {
+      const win = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.4, 0.05, 3, 0.04), glassMat);
+      win.position.set(0.45, 1.0, sz); g.add(win);
+    }
+    // passenger tub + seat
+    const tub = new THREE.Mesh(new RoundedBoxGeometry(1.25, 0.5, 1.06, 4, 0.12), paint);
+    tub.position.set(-0.62, 0.5, 0); tub.castShadow = true; g.add(tub);
+    const seat = new THREE.Mesh(new RoundedBoxGeometry(0.5, 0.18, 0.92, 3, 0.08), dark);
+    seat.position.set(-0.72, 0.78, 0); g.add(seat);
+    const backrest = new THREE.Mesh(new RoundedBoxGeometry(0.14, 0.44, 0.92, 3, 0.06), dark);
+    backrest.position.set(-1.05, 0.96, 0); backrest.rotation.z = -0.16; g.add(backrest);
+    // canopy on four thin posts
+    for (const sx of [0.05, -1.12]) for (const sz of [0.48, -0.48]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.95, 8), dark);
+      post.position.set(sx, 1.28, sz); g.add(post);
+    }
+    const canopy = new THREE.Mesh(new RoundedBoxGeometry(1.35, 0.06, 1.1, 3, 0.05), canvasMat);
+    canopy.position.set(-0.55, 1.77, 0); canopy.castShadow = true; g.add(canopy);
+    const valance = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.12, 1.08), canvasMat);
+    valance.position.set(-0.55, 1.70, 0); g.add(valance);
+    // wheels: one front, two rear
+    const wf = wheel2(0.24, 0.12); wf.position.set(1.02, 0.24, 0); g.add(wf);
+    for (const sz of [0.46, -0.46]) { const wr = wheel2(0.24, 0.13); wr.position.set(-0.72, 0.24, sz); g.add(wr); }
+    // headlight + mirror
+    const hl = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10), new THREE.MeshStandardMaterial({ color: 0xfff3d0, emissive: 0xfff0c0, emissiveIntensity: 0.6 }));
+    hl.position.set(1.25, 0.62, 0); g.add(hl);
     g.position.set(19, 0, 3.35); g.rotation.y = Math.PI; scene.add(g);
   }
   {
@@ -924,6 +971,18 @@ if (qs.get("street") !== "0") {
     for (const sx of [0.55, -0.55]) for (const sz of [0.18, -0.18]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.9, 0.1), hm); leg.position.set(sx, 0.5, sz); horse.add(leg); }
     horse.position.set(1.85, 0, 0); g.add(horse);
     g.position.set(9.5, 0, -3.4); g.rotation.y = Math.PI; scene.add(g);
+  }
+  // speed bumps + kerb stones
+  {
+    const bumpMat = new THREE.MeshStandardMaterial({ color: 0x2a2c2f, roughness: 0.9 });
+    for (const bx of [-42, -12, 26, 54]) {
+      const bump = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, ROAD_W * 0.92, 18, 1, false, 0, Math.PI), bumpMat);
+      bump.rotation.z = Math.PI / 2; bump.rotation.y = Math.PI / 2;
+      bump.position.set(bx, 0.02, 0); bump.scale.set(1, 1, 0.35); bump.receiveShadow = true; scene.add(bump);
+      const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.425, 0.425, 0.5, 18, 1, false, 0, Math.PI), new THREE.MeshStandardMaterial({ color: 0xd8c34a, roughness: 0.8 }));
+      stripe.rotation.z = Math.PI / 2; stripe.rotation.y = Math.PI / 2;
+      stripe.position.set(bx, 0.021, 0); stripe.scale.set(1, 1, 0.35); scene.add(stripe);
+    }
   }
   const wireMat = new THREE.LineBasicMaterial({ color: 0x1b1d20 });
   for (let i = 0; i < 5; i++) {

@@ -21,7 +21,8 @@ try { QUALITY = qs.get('q') || localStorage.getItem('microbus.quality') || 'med'
 const QF = QUALITY === 'high' ? { dpr: 2, shadow: true, cars: 99, fog: [95, 300] }
         : QUALITY === 'low' ? { dpr: 1, shadow: false, cars: 4, fog: [55, 140] }
         : { dpr: 1.35, shadow: false, cars: 7, fog: [75, 210] };
-const DPR = Math.min(window.devicePixelRatio || 1, QF.dpr);
+const MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+const DPR = Math.min(window.devicePixelRatio || 1, MOBILE ? Math.min(QF.dpr, 1.5) : QF.dpr);
 const W = Math.round(window.innerWidth * DPR), H = Math.round(window.innerHeight * DPR);
 
 const renderer = new THREE.WebGLRenderer({ antialias: qs.get('aa') ? qs.get('aa') !== '0' : !MOBILE, preserveDrawingBuffer: !MOBILE, powerPreference: 'high-performance' });

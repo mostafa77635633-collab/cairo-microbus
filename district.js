@@ -34,7 +34,7 @@
     function asphalt() {
       const c = document.createElement('canvas'); c.width = c.height = 256;
       const g = c.getContext('2d');
-      g.fillStyle = '#33363a'; g.fillRect(0, 0, 256, 256);
+      g.fillStyle = '#5b5f64'; g.fillRect(0, 0, 256, 256);
       for (let i = 0; i < 5200; i++) {
         const v = 30 + Math.random() * 45;
         g.fillStyle = 'rgba(' + v + ',' + v + ',' + (v + 3) + ',0.6)';
@@ -43,9 +43,9 @@
       const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(3, 26);
       t.colorSpace = T.SRGBColorSpace; return t;
     }
-    const roadMat = new T.MeshStandardMaterial({ map: asphalt(), roughness: 0.95, metalness: 0.02, color: 0xbfc2c4 });
-    const kerbMat = new T.MeshStandardMaterial({ color: 0xa8a49b, roughness: 0.9 });
-    const walkMat = new T.MeshStandardMaterial({ color: 0x8b877e, roughness: 0.95 });
+    const roadMat = new T.MeshBasicMaterial({ map: asphalt(), color: 0xb9bcbf, side: T.DoubleSide });
+    const kerbMat = new T.MeshStandardMaterial({ color: 0xa8a49b, roughness: 0.9, side: T.DoubleSide });
+    const walkMat = new T.MeshStandardMaterial({ color: 0xa9a49a, roughness: 0.95, side: T.DoubleSide });
     const islandMat = new T.MeshStandardMaterial({ color: 0x4f6b45, roughness: 0.95 });
 
     // ---------- ribbon builder: a strip of width w following the path ----------
@@ -63,7 +63,7 @@
         uv.push(0, acc / 8, 1, acc / 8);
         if (i < path.length - 1 || closed) {
           const a = i * 2, b = a + 1, c2 = a + 2, d = a + 3;
-          idx.push(a, b, c2, b, d, c2);
+          idx.push(a, c2, b, b, c2, d);
         }
       }
       const geo = new T.BufferGeometry();
@@ -123,10 +123,10 @@
           b.position.set(bx, h / 2, bz); b.rotation.y = ang; b.castShadow = true; b.receiveShadow = true; scene.add(b);
           blocks.push(b);
           // balcony strips
-          for (let fy = 3.4; fy < h - 1; fy += 3.2) {
-            const bal = new T.Mesh(new T.BoxGeometry(w * 0.7, 0.12, 0.9), new T.MeshStandardMaterial({ color: 0xcfc6b2, roughness: 0.9 }));
-            bal.position.set(bx + nx * s * (d / 2 + 0.45) * Math.cos(0), fy, bz + nz * s * (d / 2 + 0.45));
-            bal.position.x = bx + nx * s * (d / 2 + 0.45); bal.rotation.y = ang; bal.castShadow = true; scene.add(bal);
+          for (let fy = 3.4; fy < h - 1.4; fy += 3.2) {
+            const bal = new T.Mesh(new T.BoxGeometry(w * 0.62, 0.1, 0.85), new T.MeshStandardMaterial({ color: 0xcfc6b2, roughness: 0.9 }));
+            bal.position.set(bx - nx * s * (d / 2 + 0.42), fy, bz - nz * s * (d / 2 + 0.42));
+            bal.rotation.y = ang; bal.castShadow = true; scene.add(bal);
           }
           // shopfront + sign facing the road
           const shop = new T.Mesh(new T.BoxGeometry(w * 0.92, 2.6, 0.2), new T.MeshStandardMaterial({ color: 0x1d2126, roughness: 0.6 }));
@@ -169,12 +169,21 @@
       }
     }
 
+    // hide the single-street ground so it does not sit as a dark square in the district
+    const og = scene.getObjectByName('streetGround'); if (og) og.visible = false;
     // ---------- build the district ----------
+    // a big ground plane under the whole district
+    {
+      const gc = document.createElement('canvas'); gc.width = gc.height = 128;
+      const gg = gc.getContext('2d');
+      gg.fillStyle = '#6d6a63'; gg.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 2200; i++) { const v = 90 + Math.random() * 40; gg.fillStyle = 'rgba(' + v + ',' + (v - 3) + ',' + (v - 8) + ',0.5)'; gg.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); }
+      const gt = new T.CanvasTexture(gc); gt.wrapS = gt.wrapT = T.RepeatWrapping; gt.repeat.set(60, 60); gt.colorSpace = T.SRGBColorSpace;
+      const gp = new T.Mesh(new T.PlaneGeometry(620, 620), new T.MeshStandardMaterial({ map: gt, roughness: 1 }));
+      gp.rotation.x = -Math.PI / 2; gp.position.y = -0.02; gp.receiveShadow = true; scene.add(gp);
+    }
     ribbon(main, 14, 0.02, roadMat, true);          // main avenues: 4 lanes
     ribbon(ring, 12, 0.02, roadMat, true);          // ring road
-    for (const s of [1, -1]) {
-      ribbon(main.map(p => ({ x: p.x, z: p.z })).map(p => new T.Vector3(p.x, 0, p.z)), 1, 0, kerbMat, true);
-    }
     // kerbs: two thin ribbons offset by the road half width
     function offsetPath(path, off) {
       return path.map((p, i) => {

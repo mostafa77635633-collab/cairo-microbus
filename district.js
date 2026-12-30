@@ -346,7 +346,10 @@
         let car = null;
         if (window.__placeCar) car = window.__placeCar(kind, 0, 0, 0);
         if (!car) continue;
-        traffic.push({ car, u: rnd(), lane: (rnd() < 0.5 ? 1 : -1) * rr(2.0, 5.4), sp: rr(0.7, 1.0), stopped: rnd() < 0.15 });
+        // spread them evenly around the loop (random u put cars inside each other)
+        const u = ((i + 0.5) / count + rr(-0.012, 0.012) + 1) % 1;
+        const lane = (i % 2 ? 1 : -1) * (2.2 + ((i >> 1) % 2) * 2.3);
+        traffic.push({ car, u, lane, sp: rr(0.75, 1.0), stopped: false });
       }
     }
     window.__DISTRICT = { main, ring, traffic, CONG, pathLen, rbs };

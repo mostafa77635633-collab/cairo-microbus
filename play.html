@@ -903,7 +903,7 @@ if (qs.get("street") !== "0") {
     const src = CARMODEL[kind];
     let car;
     if (src) {
-      car = prepModel(src.clone(true), kind === 'van' || kind === 'truck-flat' || kind === 'delivery' ? 4.9 : 4.4);
+      car = prepModel(src.clone(true), kind === 'van' || kind === 'truck-flat' || kind === 'delivery' ? 4.6 : 4.15);
       if (tint) car.traverse(o => { if (o.isMesh && o.material && o.material.color && o.material.name !== 'window' && o.material.name !== 'glass') { o.material = o.material.clone(); o.material.color.offsetHSL(0, 0, 0); } });
     } else {
       car = makeCar(tint || carColors[0], 4.4, 1.52, 1.76);

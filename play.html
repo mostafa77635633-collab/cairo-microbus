@@ -425,6 +425,36 @@ for (const x of [-0.18, -1.05, -1.92]) {
     const bun = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), new THREE.MeshStandardMaterial({ color: hairCols[pi % hairCols.length], roughness: 0.8 }));
     bun.position.set(px - 0.058, 1.395, pz); bun.scale.set(0.9, 1.0, 0.9); van.add(bun);
   }
+  // ---- the driver: Yousef "Go", sitting on the left with his hands on the wheel ----
+  {
+    const skin = new THREE.MeshStandardMaterial({ color: 0xa07a58, roughness: 0.8 });
+    const shirt = new THREE.MeshStandardMaterial({ color: 0x2f4a63, roughness: 0.9 });
+    const trousers = new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.92 });
+    const hairM = new THREE.MeshStandardMaterial({ color: 0x1e1712, roughness: 0.7 });
+    const dx = 1.02, dz = 0.40;
+    const seat = rbox(0.44, 0.10, 0.44, 0.04, trousers); seat.position.set(dx - 0.02, 0.86, dz); van.add(seat);
+    const backr = rbox(0.10, 0.52, 0.42, 0.05, trousers); backr.position.set(dx - 0.26, 1.12, dz); backr.rotation.z = -0.12; van.add(backr);
+    const torso = rbox(0.26, 0.48, 0.40, 0.10, shirt); torso.position.set(dx, 1.08, dz); torso.rotation.z = -0.10; van.add(torso);
+    const shoulders = rbox(0.24, 0.13, 0.46, 0.09, shirt); shoulders.position.set(dx + 0.01, 1.33, dz); van.add(shoulders);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.049, 0.07, 10), skin); neck.position.set(dx + 0.02, 1.40, dz); van.add(neck);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.085, 18, 14), skin); head.position.set(dx + 0.03, 1.48, dz); head.scale.set(1.0, 1.12, 0.95); van.add(head);
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.0885, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), hairM);
+    hair.position.set(dx + 0.024, 1.485, dz); hair.scale.set(1.02, 1.10, 0.98); van.add(hair);
+    // forearms to the wheel
+    for (const s2 of [1, -1]) {
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.032, 0.34, 10), shirt);
+      arm.position.set(dx + 0.20, 1.16, dz + s2 * 0.15); arm.rotation.z = Math.PI / 2 - 0.32; arm.rotation.y = s2 * 0.18; van.add(arm);
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), skin);
+      hand.position.set(dx + 0.36, 1.10, dz + s2 * 0.19); hand.scale.set(1.0, 0.8, 1.1); van.add(hand);
+    }
+    // thighs + shins so he reads as a seated person from outside
+    for (const s2 of [1, -1]) {
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.055, 0.36, 10), trousers);
+      thigh.position.set(dx + 0.16, 0.90, dz + s2 * 0.11); thigh.rotation.z = Math.PI / 2 - 0.06; van.add(thigh);
+      const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.34, 10), trousers);
+      shin.position.set(dx + 0.33, 0.72, dz + s2 * 0.11); shin.rotation.z = 0.22; van.add(shin);
+    }
+  }
   const cabinLight = new THREE.PointLight(0xfff0d8, 2.2, 5.0, 2); cabinLight.position.set(0.2, 1.60, 0); van.add(cabinLight);
   const cabinLight2 = new THREE.PointLight(0xffe9cc, 1.4, 3.6, 2); cabinLight2.position.set(1.1, 1.50, 0); van.add(cabinLight2);
   const rimLight = new THREE.PointLight(0xfff2dd, 1.5, 3.4, 2); rimLight.position.set(-2.25, 1.55, 0); van.add(rimLight);

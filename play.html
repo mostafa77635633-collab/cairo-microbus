@@ -834,6 +834,7 @@ if (qs.get('nogr')) ground.visible = false;
 if (qs.get("street") !== "0") {
   const SKIP_GEO = qs.get("district") === "1";
   const ROAD_W = 9.0;
+  const streetStart = scene.children.length;
   // ---- PBR maps from Poly Haven (CC0) ----
   const stex = (file, srgb, rx, ry) => {
     const t = new THREE.TextureLoader().load(TXB + file);
@@ -851,13 +852,7 @@ if (qs.get("street") !== "0") {
   const shutterNor = stex('corrugated_iron_nor_gl.jpg', false, 4, 1);
   const kerbMat = new THREE.MeshStandardMaterial({ color: 0x9d9a92, roughness: 0.9, map: paveCol, roughnessMap: paveRgh, normalMap: paveNor, normalScale: new THREE.Vector2(0.4, 0.4), envMapIntensity: 0.7 });
   const walkMat = new THREE.MeshStandardMaterial({ color: 0xb9b3a6, roughness: 1.0, metalness: 0.0, map: paveCol, roughnessMap: paveRgh, normalMap: paveNor, normalScale: new THREE.Vector2(0.5, 0.5), envMapIntensity: 0.6 });
-  if (!SKIP_GEO) for (const sgn of [1, -1]) {
-    const walk = new THREE.Mesh(new THREE.BoxGeometry(150, 0.16, 4.2), walkMat);
-    walk.position.set(0, 0.08, sgn * (ROAD_W / 2 + 2.1)); walk.receiveShadow = true; scene.add(walk);
-    const kerb = new THREE.Mesh(new THREE.BoxGeometry(150, 0.22, 0.28), kerbMat);
-    kerb.position.set(0, 0.11, sgn * (ROAD_W / 2 + 0.14)); kerb.receiveShadow = true; scene.add(kerb);
-  }
-  for (let x = -70; x < 70; x += 4.2) {
+  for (let x = -204; x < 204; x += 4.2) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.14), new THREE.MeshStandardMaterial({ color: 0xd8d4c6, roughness: 0.8 }));
     m.rotation.x = -Math.PI / 2; m.position.set(x, 0.011, 0); scene.add(m);
   }
@@ -889,8 +884,8 @@ if (qs.get("street") !== "0") {
   const signBgs = ['#1f6f4a', '#b8322a', '#1c4e80', '#c9a227', '#6b2d6b', '#20242a'];
   const bColors = ['#c9b79a', '#bda98d', '#d5c9b2', '#b0a48f', '#cbbda4', '#9c7f66', '#8f8577'];
   if (!SKIP_GEO) for (let side of [1, -1]) {
-    let x = -66;
-    while (x < 66) {
+    let x = -200;
+    while (x < 200) {
       const w = 7 + Math.random() * 7;
       const h = 8 + Math.random() * 13;
       const tex = facadeTex(bColors[Math.floor(Math.random() * bColors.length)], '#333a41', Math.max(2, Math.round(w / 2.4)), Math.max(3, Math.round(h / 3.1)));
@@ -1109,6 +1104,48 @@ if (qs.get("street") !== "0") {
     for (let t = 0; t <= 10; t++) { const u = t / 10; pts2.push(new THREE.Vector3(x, 7.0 - Math.sin(u * Math.PI) * 0.7, (u - 0.5) * (ROAD_W + 4))); }
     scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts2), wireMat));
   }
+  // ---- the street bends: shift + turn everything that was just built ----
+  const CURVE_ON = qs.get('curve') !== '0';
+  const CAMP = parseFloat(qs.get('camp') || '8.5'), CLEN = parseFloat(qs.get('clen') || '52');
+  const cz = (x) => CURVE_ON ? CAMP * Math.sin(x / CLEN) : 0;
+  const cyaw = (x) => CURVE_ON ? Math.atan((CAMP / CLEN) * Math.cos(x / CLEN)) : 0;
+  window.__CZ = cz;
+  if (CURVE_ON) {
+    for (let i = streetStart; i < scene.children.length; i++) {
+      const o = scene.children[i];
+      if (!o || o === van || o.isLight) continue;
+      const ox2 = o.position.x;
+      o.position.z += cz(ox2);
+      o.rotation.y += cyaw(ox2);
+    }
+    ground.visible = false;
+    const aC = tCol.clone(), aR = tRough.clone(), aN = tNorm.clone();
+    for (const t of [aC, aR, aN]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 1); t.needsUpdate = true; }
+    aC.colorSpace = THREE.SRGBColorSpace;
+    const roadMat2 = new THREE.MeshStandardMaterial({ map: aC, roughnessMap: aR, normalMap: aN, normalScale: new THREE.Vector2(0.5, 0.5), color: 0x9a9a9a, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.55, side: THREE.DoubleSide });
+    const rpos = [], ruv = [], ridx = [];
+    let row = 0;
+    for (let x = -210; x <= 210; x += 2, row++) {
+      const z0 = cz(x);
+      rpos.push(x, 0.002, z0 - ROAD_W / 2, x, 0.002, z0 + ROAD_W / 2);
+      ruv.push(x / 7, 0, x / 7, ROAD_W / 7);
+    }
+    for (let i = 0; i < row - 1; i++) { const a = i * 2, b = a + 1, c = a + 2, d = a + 3; ridx.push(a, c, b, b, c, d); }
+    const rg = new THREE.BufferGeometry();
+    rg.setAttribute('position', new THREE.Float32BufferAttribute(rpos, 3));
+    rg.setAttribute('uv', new THREE.Float32BufferAttribute(ruv, 2));
+    rg.setIndex(ridx); rg.computeVertexNormals();
+    const road2 = new THREE.Mesh(rg, roadMat2); road2.receiveShadow = true; scene.add(road2);
+    if (!SKIP_GEO) for (const sgn of [1, -1]) {
+      for (let x = -210; x < 210; x += 5) {
+        const mid = x + 2.5, yy = cyaw(mid), zz = cz(mid);
+        const walk = new THREE.Mesh(new THREE.BoxGeometry(5.15, 0.16, 4.2), walkMat);
+        walk.position.set(mid, 0.08, zz + sgn * (ROAD_W / 2 + 2.1)); walk.rotation.y = yy; walk.receiveShadow = true; scene.add(walk);
+        const kerb = new THREE.Mesh(new THREE.BoxGeometry(5.15, 0.22, 0.28), kerbMat);
+        kerb.position.set(mid, 0.11, zz + sgn * (ROAD_W / 2 + 0.14)); kerb.rotation.y = yy; kerb.receiveShadow = true; scene.add(kerb);
+      }
+    }
+  }
   scene.fog = new THREE.Fog(0xd8c9ae, QF.fog[0], QF.fog[1] + 40);
   van.position.set(0, 0, -1.0);
   camera.fov = 42; camera.updateProjectionMatrix();
@@ -1143,6 +1180,25 @@ if (qs.get("street") !== "0") {
     renderer.render(scene, camera);
   };
 }
+// ---- endless street: the world slides back under the van so road always lies ahead ----
+const world = new THREE.Group();
+{
+  const keep = new Set([van, skyDome, sun, sunTarget, hemi, fill]);
+  for (const o of scene.children.slice()) {
+    if (keep.has(o) || o.isLight) continue;
+    scene.remove(o); world.add(o);
+  }
+}
+scene.add(world);
+window.__WORLD = world;
+const SHIFT_LEN = 52;
+window.__SHIFT_X = (d) => {
+  const P = window.__PASSENGERS;
+  if (!P) return;
+  if (P.stops) for (const st of P.stops) { st.x -= d; if (st.fig) st.fig.position.x -= d; }
+  if (P.onboard) for (let i = 0; i < P.onboard.length; i++) P.onboard[i] -= d;
+};
+
 
 if (qs.get('inside')) {
   const vp = van.position;
@@ -1215,6 +1271,22 @@ setTimeout(() => { if (!window.__ready) render(); }, 5000);
   fogMesh.position.set(1.96, 1.56, 0); fogMesh.rotation.y = -Math.PI / 2 - 0.10;
   van.add(fogMesh);
   if (location.search.indexOf('drive=1') >= 0) { C.engine = true; C.lock = false; C.gear = 'D'; C.thr = 1; }
+  // ?advance=N — run the whole scene forward N seconds before the first frame (for stills of a drive)
+  {
+    const adv = parseFloat(qs.get('advance') || '0');
+    if (adv > 0 && window.__SIMSTEP) {
+      C.engine = true; C.lock = false; if (C.gear === 'P') C.gear = 'D';
+      C.thr = 1;
+      const st = 1 / 60, n = Math.round(adv / st);
+      for (let i = 0; i < n; i++) {
+        window.__SIMSTEP(st);
+        const v = (C.speed || 0) / 3.6;
+        van.position.x += Math.cos(van.rotation.y) * v * st;
+        van.position.z -= Math.sin(van.rotation.y) * v * st;
+      }
+      C.thr = 0;
+    }
+  }
   let last = performance.now();
   const tmp = new THREE.Vector3(), tgt = new THREE.Vector3();
   function loop(now){

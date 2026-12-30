@@ -23,6 +23,12 @@
   .chip{background:rgba(6,9,12,.88);border:1px solid #33444f;border-radius:10px;padding:4px 8px;font-size:12px;line-height:1.2;text-shadow:0 1px 2px rgba(0,0,0,.85)}
   .chip b{color:#7fe3ff;font-weight:600}
   #pedals{position:absolute;bottom:16px;right:12px;display:flex;gap:10px;pointer-events:auto}
+  #steer{position:absolute;bottom:74px;left:12px;display:flex;gap:10px;pointer-events:auto}
+  .sbtn{width:84px;height:84px;border-radius:50%;border:2px solid #3f7fb5;background:rgba(10,22,32,.82);color:#cfe9ff;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;user-select:none;-webkit-user-select:none;touch-action:none}
+  .sbtn b{font-size:26px;line-height:1}
+  .sbtn span{font-size:11px;color:#9fc4dd}
+  .sbtn.on{background:#12405f;border-color:#63b6ff;color:#fff}
   .pedal{width:78px;height:78px;border-radius:50%;border:2px solid #3b4a56;background:rgba(12,16,20,.8);color:#eaf3f9;
     font-size:13px;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;touch-action:none}
   .pedal.on{background:#1d6b4f;border-color:#2ee08a}
@@ -70,6 +76,7 @@
   const d = document.createElement('div'); d.id = 'dash';
   d.innerHTML = `
   <div id="hud"></div>
+  <div id="steer"><div class="sbtn" id="sLeft"><b>◀</b><span>شمال</span></div><div class="sbtn" id="sRight"><b>▶</b><span>يمين</span></div></div>
   <div id="pedals"><div class="pedal" id="clutch" style="display:none">كلتش</div><div class="pedal" id="brake">فرامل</div><div class="pedal" id="gas">بنزين</div><div id="hornBtn"><span>📢</span>كلاكس</div></div>
   <div id="openDash">لوحة التحكم</div>
   <div id="panel">
@@ -361,6 +368,14 @@
     el.addEventListener('pointercancel', off); el.addEventListener('pointerleave', off);
   };
   hold($('gas'), 'thr'); hold($('brake'), 'brk'); hold($('clutch'), 'clutch');
+  // on-screen steering: hold to turn, release to straighten
+  const steerHold = (el, dir) => {
+    const on = (e) => { e.preventDefault(); e.stopPropagation(); S.steerIn = dir; el.classList.add('on'); };
+    const off = (e) => { e.preventDefault(); e.stopPropagation(); if (S.steerIn === dir) S.steerIn = 0; el.classList.remove('on'); };
+    el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off);
+    el.addEventListener('pointercancel', off); el.addEventListener('pointerleave', off);
+  };
+  steerHold($('sLeft'), -1); steerHold($('sRight'), 1);
   const hb = $('hornBtn');
   if (hb) {
     const on = (e) => { e.preventDefault(); hb.classList.add('on'); hornStart(); };
@@ -468,6 +483,7 @@
     S.cons += (tgtC - S.cons) * dt * 0.6; S.inst = tgtC;
   }
   // deterministic check of the drivetrain math: advance the sim by N seconds at 60 Hz
+  window.__SIMSTEP = (dt) => stepSim(dt);
   window.__SIMTEST = (secs, thr) => {
     const wasThr = S.thr, wasEng = S.engine, wasGear = S.gear, wasLock = S.lock, wasOdo = S.odo;
     S.engine = true; S.lock = false; if (S.gear === 'P') S.gear = 'D'; S.thr = thr === undefined ? 1 : thr;

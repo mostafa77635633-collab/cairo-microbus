@@ -939,7 +939,7 @@ if (qs.get("street") !== "0") {
     for (const [px, side, kind] of parked) {
       placeCar(kind, px, side * (ROAD_W / 2 - 1.15), side > 0 ? Math.PI : 0, carColors[Math.floor(Math.random() * carColors.length)]);
     }
-    for (const [mx, mz, kind, sp] of [[16, -2.2, 'sedan', 6.0], [34, 2.3, 'taxi', 5.0], [6, -2.3, 'van', 7.5]]) {
+    for (const [mx, mz, kind, sp] of [[26, -2.4, 'sedan', 6.0], [42, 2.4, 'taxi', 5.0], [58, -2.4, 'van', 7.5]]) {
       const car = placeCar(kind, mx, mz, 0, 0xd9d5c8);
       MOV.push({ m: car, x0: mx, sp });
     }
@@ -1055,7 +1055,13 @@ if (qs.get("street") !== "0") {
   window.__anim = function (t) {
     const vx = t * 7.0;
     van.position.x = vx;
-    for (const o of MOV) { let px = o.x0 + t * o.sp; if (px > 90) px -= 160; o.m.position.x = px; }
+    for (const o of MOV) {
+      let px = o.x0 + t * o.sp; if (px > 90) px -= 160;
+      // keep a gap: do not drive through the microbus
+      const gap = px - van.position.x;
+      if (Math.abs(o.m.position.z - van.position.z) < 2.6 && gap > 0 && gap < 9) px = van.position.x + 9;
+      o.m.position.x = px;
+    }
     const ox = parseFloat(qs.get('cx') || 'NaN');
     if (!isNaN(ox)) {
       camera.position.set(vx + ox, parseFloat(qs.get('cy') || '1.7'), parseFloat(qs.get('cz') || '3.0'));

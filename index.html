@@ -1089,14 +1089,18 @@ if (qs.get("street") !== "0") {
   }
   // speed bumps + kerb stones
   if (!SKIP_GEO) {
-    const bumpMat = new THREE.MeshStandardMaterial({ color: 0x2a2c2f, roughness: 0.9 });
+    // asphalt-grey body with the yellow warning stripes Egyptian speed bumps have
+    const bumpMat = new THREE.MeshStandardMaterial({ color: 0x53565a, roughness: 0.92 });
+    const stripeMat = new THREE.MeshStandardMaterial({ color: 0xe3c245, roughness: 0.75 });
     for (const bx of [-42, -12, 26, 54]) {
       const bump = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, ROAD_W * 0.92, 18, 1, false, 0, Math.PI), bumpMat);
       bump.rotation.z = Math.PI / 2; bump.rotation.y = Math.PI / 2;
       bump.position.set(bx, 0.02, 0); bump.scale.set(1, 1, 0.35); bump.receiveShadow = true; scene.add(bump);
-      const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.425, 0.425, 0.5, 18, 1, false, 0, Math.PI), new THREE.MeshStandardMaterial({ color: 0xd8c34a, roughness: 0.8 }));
-      stripe.rotation.z = Math.PI / 2; stripe.rotation.y = Math.PI / 2;
-      stripe.position.set(bx, 0.021, 0); stripe.scale.set(1, 1, 0.35); scene.add(stripe);
+      for (const zo of [-2.7, 0, 2.7]) {
+        const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.428, 0.428, 0.62, 18, 1, false, 0, Math.PI), stripeMat);
+        stripe.rotation.z = Math.PI / 2; stripe.rotation.y = Math.PI / 2;
+        stripe.position.set(bx, 0.021, zo); stripe.scale.set(1, 1, 0.35); scene.add(stripe);
+      }
     }
   }
   const wireMat = new THREE.LineBasicMaterial({ color: 0x1b1d20 });

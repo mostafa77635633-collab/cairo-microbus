@@ -175,8 +175,13 @@
       <button class="pick" data-trans="manual">عادي<br><small>كلتش + 1-5 + R</small></button>
     </div>
     <p class="hint">الاختيار بيتحفظ وهيفضل معاك بعد كده</p>
+    <p style="margin:14px 0 0"><button id="tryDistrict" style="background:#0e2a22;border:1px solid #2ee08a;color:#8ef0c0;border-radius:12px;padding:9px 14px;font-size:13px;font-family:inherit">جرّب الحي الجديد (تجريبي)</button></p>
   </div>`;
   document.body.appendChild(startScreen);
+  {
+    const td = startScreen.querySelector('#tryDistrict');
+    if (td) td.addEventListener('click', () => { location.href = 'play.html?district=1'; });
+  }
   const startCss = document.createElement('style');
   startCss.textContent = `
   #startScreen{position:fixed;inset:0;background:rgba(4,7,10,.93);z-index:90;display:none;align-items:center;justify-content:center;

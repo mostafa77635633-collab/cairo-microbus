@@ -20,7 +20,7 @@
   css.textContent = `
   #dash{position:fixed;inset:0;pointer-events:none;font-family:system-ui,"Noto Sans Arabic",sans-serif;color:#dfe7ee;z-index:50}
   #hud{position:absolute;top:8px;left:8px;right:8px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
-  .chip{background:rgba(10,14,18,.72);border:1px solid #2b3a46;border-radius:10px;padding:4px 8px;font-size:12px;line-height:1.2}
+  .chip{background:rgba(6,9,12,.88);border:1px solid #33444f;border-radius:10px;padding:4px 8px;font-size:12px;line-height:1.2;text-shadow:0 1px 2px rgba(0,0,0,.85)}
   .chip b{color:#7fe3ff;font-weight:600}
   #pedals{position:absolute;bottom:16px;right:12px;display:flex;gap:10px;pointer-events:auto}
   .pedal{width:78px;height:78px;border-radius:50%;border:2px solid #3b4a56;background:rgba(12,16,20,.8);color:#eaf3f9;
@@ -184,7 +184,7 @@
   }
   const startCss = document.createElement('style');
   startCss.textContent = `
-  #startScreen{position:fixed;inset:0;background:rgba(4,7,10,.62);backdrop-filter:blur(2px);z-index:90;display:none;align-items:center;justify-content:center;
+  #startScreen{position:fixed;inset:0;background:rgba(4,7,10,.68);z-index:90;display:none;align-items:center;justify-content:center;
     font-family:system-ui,"Noto Sans Arabic",sans-serif;color:#eaf3f9;padding:20px}
   #startScreen.show{display:flex}
   #startScreen .card{max-width:380px;text-align:center}
@@ -196,9 +196,28 @@
   #startScreen .pick[data-trans="manual"]{border-color:#2a6f9e;background:#0d1c26;color:#cfe9ff}
   #startScreen .hint{font-size:11px;color:#6d7f8c}`;
   document.head.appendChild(startCss);
+  let toastEl = null, toastTimer = 0;
+  function toast(msg) {
+    try {
+      if (!toastEl) {
+        toastEl = document.createElement('div');
+        toastEl.style.cssText = 'position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:95;background:rgba(6,9,12,.92);border:1px solid #2ee08a;color:#c9ffe4;padding:9px 16px;border-radius:12px;font:600 13px system-ui,"Noto Sans Arabic",sans-serif;pointer-events:none;transition:opacity .3s;direction:rtl';
+        document.body.appendChild(toastEl);
+      }
+      toastEl.textContent = msg; toastEl.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { if (toastEl) toastEl.style.opacity = '0'; }, 4200);
+    } catch (e) {}
+  }
+  window.__TOAST = toast;
+
   const applyTrans = (t) => {
     S.trans = t; localStorage.setItem('microbus.trans', t);
     startScreen.classList.remove('show');
+    // the bus is ready to drive the moment the player picks a gearbox
+    S.engine = true; S.lock = false;
+    if (t === 'manual') { S.mgear = '1'; S.ag = 1; } else { S.gear = 'D'; S.ag = 1; }
+    toast('دوس بنزين على اليمين عشان تمشي');
     $('clutch').style.display = t === 'manual' ? 'flex' : 'none';
     const gr = document.querySelector('.gear');
     if (gr) gr.innerHTML = t === 'manual'
@@ -210,7 +229,19 @@
   startScreen.querySelectorAll('.pick').forEach(b => b.addEventListener('click', () => applyTrans(b.dataset.trans)));
   // graphics quality: three levels, remembered on the device
   {
-    const cur = (() => { try { return localStorage.getItem('microbus.quality') || 'med'; } catch (e) { return 'med'; } })();
+    const autoQ = () => {
+      try {
+        const c = navigator.connection || navigator.mozConnection || {};
+        if (c.saveData) return 'low';
+        const et = (c.effectiveType || '').toLowerCase();
+        if (et === 'slow-2g' || et === '2g') return 'low';
+        const mob = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+        const mem = navigator.deviceMemory || 4;
+        if (mob && (mem <= 3 || et === '3g')) return 'low';
+        return mob ? 'med' : 'high';
+      } catch (e) { return 'med'; }
+    };
+    const cur = (() => { try { return localStorage.getItem('microbus.quality') || autoQ(); } catch (e) { return autoQ(); } })();
     const box = document.createElement('div');
     box.style.cssText = 'display:flex;gap:8px;justify-content:center;margin-top:14px';
     const lbl = document.createElement('div');
@@ -226,6 +257,10 @@
       b.onclick = () => { try { localStorage.setItem('microbus.quality', k); } catch (e) {} location.reload(); };
       wrap.appendChild(b);
     });
+    const note = document.createElement('div');
+    note.textContent = 'عالي بيحمّل صور أكبر، فالتحميل بياخد وقت أطول';
+    note.style.cssText = 'font-size:10.5px;color:#63737f;margin-top:7px;text-align:center';
+    wrap.appendChild(note);
     box.appendChild(wrap);
     startScreen.querySelector('.card').appendChild(box);
   }
@@ -316,7 +351,11 @@
   $('openDash').addEventListener('click', () => { $('panel').classList.toggle('show'); $('panel').classList.toggle('full'); $('openDash').textContent = $('panel').classList.contains('full') ? 'إغلاق' : 'لوحة التحكم'; });
 
   const hold = (el, key) => {
-    const on = (e) => { e.preventDefault(); S[key] = 1; el.classList.add('on'); };
+    const on = (e) => { e.preventDefault(); S[key] = 1; el.classList.add('on');
+      // pressing the gas with the engine off should still get the bus moving
+      if (key === 'thr' && !S.engine) { S.engine = true; S.lock = false; if (S.gear === 'P') S.gear = 'D'; }
+      if (key === 'thr' && S.lock && S.gear === 'P') { S.lock = false; S.gear = 'D'; }
+    };
     const off = (e) => { e.preventDefault(); S[key] = 0; el.classList.remove('on'); };
     el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off);
     el.addEventListener('pointercancel', off); el.addEventListener('pointerleave', off);

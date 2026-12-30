@@ -7,12 +7,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ميكروباص القاهرة">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="og.png">
+<link rel="apple-touch-icon" href="icon-180.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="محاكي ميكروباص القاهرة">
 <meta property="og:title" content="محاكي ميكروباص القاهرة">
 <meta property="og:description" content="سوّق ميكروباص في شوارع القاهرة: ركاب، أجرة، زحمة، وكلاكس. العب من المتصفح على الموبايل.">
-<meta property="og:image" content="https://cairo-microbus-6at.pages.dev/og.png">
+<meta property="og:image" content="https://cairo-microbus-6at.pages.dev/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:url" content="https://cairo-microbus-6at.pages.dev/">
@@ -20,9 +20,11 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="محاكي ميكروباص القاهرة">
 <meta name="twitter:description" content="سوّق ميكروباص في شوارع القاهرة: ركاب، أجرة، زحمة، وكلاكس.">
-<meta name="twitter:image" content="https://cairo-microbus-6at.pages.dev/og.png">
+<meta name="twitter:image" content="https://cairo-microbus-6at.pages.dev/og.jpg">
 <style>html,body{margin:0;padding:0;overflow:hidden;background:#0b0e12;height:100%;overscroll-behavior:none;-webkit-user-select:none;user-select:none;touch-action:none}canvas{display:block;touch-action:none}</style></head>
 <body>
+<div id="boot"><div class="bt">محاكي ميكروباص القاهرة</div><div class="br"><i></i></div><div class="bh">بيتحمّل…</div></div>
+<style>#boot{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#0b0e12;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;color:#e6eef5;transition:opacity .45s ease}#boot .bt{font-size:20px;font-weight:700}#boot .bh{font-size:13px;color:#8ba3b5}#boot .br{width:132px;height:4px;border-radius:99px;background:#1b2530;overflow:hidden}#boot .br i{display:block;height:100%;width:38%;border-radius:99px;background:linear-gradient(90deg,#1f8a5b,#2ee08a);animation:bslide 1.15s ease-in-out infinite}@keyframes bslide{0%{transform:translateX(-105%)}100%{transform:translateX(300%)}}#boot.done{opacity:0;pointer-events:none}</style>
 <script type="importmap">
 { "imports": { "three": "./three.module.js" } }
 </script>
@@ -33,8 +35,24 @@ import { RoundedBoxGeometry } from './RoundedBoxGeometry.js';
 import { GLTFLoader } from './GLTFLoader.js';
 
 const qs = new URLSearchParams(location.search);
+// pick a starting quality that fits the device, unless the player already chose one
+function autoQuality() {
+  try {
+    const c = navigator.connection || navigator.mozConnection || {};
+    if (c.saveData) return 'low';
+    const et = (c.effectiveType || '').toLowerCase();
+    if (et === 'slow-2g' || et === '2g') return 'low';
+    const mob = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    const mem = navigator.deviceMemory || 4;
+    if (mob && (mem <= 3 || et === '3g')) return 'low';
+    return mob ? 'med' : 'high';
+  } catch (e) { return 'med'; }
+}
 let QUALITY = 'med';
-try { QUALITY = qs.get('q') || localStorage.getItem('microbus.quality') || 'med'; } catch (e) {}
+try { QUALITY = qs.get('q') || localStorage.getItem('microbus.quality') || autoQuality(); } catch (e) {}
+window.__AUTO_Q = QUALITY;
+// high quality streams the full-size textures; everything else uses the light set
+const TXB = QUALITY === 'high' ? './tex/hi/' : './tex/';
 const QF = QUALITY === 'high' ? { dpr: 2, shadow: true, cars: 99, fog: [95, 300] }
         : QUALITY === 'low' ? { dpr: 1, shadow: false, cars: 4, fog: [55, 140] }
         : { dpr: 1.35, shadow: false, cars: 7, fog: [75, 210] };
@@ -743,7 +761,7 @@ for (const [x, z] of [[AX_F, 0.812], [AX_F, -0.812], [AX_R, 0.812], [AX_R, -0.81
 
 // ---------------- environment ----------------
 const rgbe = new RGBELoader();
-rgbe.load('./tex/hdri.hdr', (tex) => {
+rgbe.load(TXB + 'hdri.hdr', (tex) => {
   tex.mapping = THREE.EquirectangularReflectionMapping;
   const pmrem = new THREE.PMREMGenerator(renderer);
   const env = pmrem.fromEquirectangular(tex).texture;
@@ -754,9 +772,9 @@ rgbe.load('./tex/hdri.hdr', (tex) => {
   render();
 });
 
-const tCol = new THREE.TextureLoader().load('./tex/Asphalt012_1K-JPG_Color.jpg');
-const tRough = new THREE.TextureLoader().load('./tex/Asphalt012_1K-JPG_Roughness.jpg');
-const tNorm = new THREE.TextureLoader().load('./tex/Asphalt012_1K-JPG_NormalGL.jpg');
+const tCol = new THREE.TextureLoader().load(TXB + 'Asphalt012_1K-JPG_Color.jpg');
+const tRough = new THREE.TextureLoader().load(TXB + 'Asphalt012_1K-JPG_Roughness.jpg');
+const tNorm = new THREE.TextureLoader().load(TXB + 'Asphalt012_1K-JPG_NormalGL.jpg');
 for (const t of [tCol, tRough, tNorm]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(26, 26); t.anisotropy = 8; }
 tCol.colorSpace = THREE.SRGBColorSpace;
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), new THREE.MeshStandardMaterial({
@@ -818,7 +836,7 @@ if (qs.get("street") !== "0") {
   const ROAD_W = 9.0;
   // ---- PBR maps from Poly Haven (CC0) ----
   const stex = (file, srgb, rx, ry) => {
-    const t = new THREE.TextureLoader().load('./tex/' + file);
+    const t = new THREE.TextureLoader().load(TXB + file);
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx || 1, ry || 1); t.anisotropy = 4;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     return t;
@@ -1134,6 +1152,17 @@ if (qs.get('inside')) {
   }
 }
 
+const bootEl = document.getElementById('boot');
+let bootGone = false;
+function bootDone() {
+  if (bootGone || !bootEl) return;
+  bootGone = true; bootEl.classList.add('done');
+  setTimeout(() => { try { bootEl.remove(); } catch (e) {} }, 520);
+}
+window.__bootDone = bootDone;
+setTimeout(() => { const b = document.querySelector('#boot .bh'); if (b && !bootGone) b.textContent = 'لسه بيتحمّل… أول مرة بتاخد وقت أطول'; }, 6000);
+setTimeout(() => { bootDone(); }, 14000);
+
 function render() {
   renderer.render(scene, camera);
   console.log('TRIS ' + renderer.info.render.triangles + ' CALLS ' + renderer.info.render.calls);
@@ -1206,9 +1235,10 @@ setTimeout(() => { if (!window.__ready) render(); }, 5000);
       camera.lookAt(new THREE.Vector3(van.position.x + Math.cos(yaw) * 4.2, 1.25, van.position.z - Math.sin(yaw) * 4.2));
     }
     renderer.render(scene, camera);
+    bootDone();
     requestAnimationFrame(loop);
   }
-  if (location.search.indexOf('static=1') < 0) requestAnimationFrame(loop); else { van.position.x += 0; renderer.render(scene, camera); }
+  if (location.search.indexOf('static=1') < 0) requestAnimationFrame(loop); else { van.position.x += 0; renderer.render(scene, camera); bootDone(); }
 })();
 
 </script>

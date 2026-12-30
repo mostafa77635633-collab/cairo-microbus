@@ -74,17 +74,39 @@
     }
 
     // ---------- signs ----------
-    const names = ['بقالة الأسطى حسن', 'كشري التحرير', 'ميكانيكا سيد', 'عصير القصب', 'جزارة الحاج رمضان',
+    const names = [
+      'بقالة الأسطى حسن', 'كشري التحرير', 'ميكانيكا سيد', 'عصير القصب', 'جزارة الحاج رمضان',
       'مكتبة النور', 'حلاق الأسطى عبده', 'مخبز أبو خالد', 'قطع غيار تويوتا', 'قهوة النصر',
-      'مطعم فول وطعمية', 'صيدلية الرحمة', 'بوفيه المدينة', 'محل موبايلات', 'ورشة سمكرة', 'فرن بلدي'];
-    const bgs = ['#1f6f4a', '#b8322a', '#1c4e80', '#c9a227', '#6b2d6b', '#20242a'];
+      'فول وطعمية الشعب', 'صيدلية الرحمة', 'بوفيه المدينة', 'موبايلات النخبة', 'ورشة سمكرة',
+      'فرن بلدي الحرية', 'بقالة الشرقاوي', 'كشري أبو طارق', 'عطارة ابن سينا', 'حدايد وبويات المنصور',
+      'حلواني العبد', 'مشويات الشرق', 'دجاج البركة', 'مخبز الفطير المشلتت', 'قهوة وكشري الفلاح',
+      'صيدلية العزبي', 'مكتبة الأزهر', 'توكيل سامسونج', 'قطع غيار هيونداي', 'كهربائي سيارات',
+      'بطاطس الشامي', 'عصير فريش الميدان', 'بيتزا الميكروباص', 'ساندوتشات عبد الحميد', 'بقالة التوفيق',
+      'مطعم أكل بيتي', 'سمك وقشري بحري', 'حلاق النادي', 'كوافير هدى', 'مخبز آدم',
+      'سوبر ماركت المدينة', 'بوتيك الأناقة', 'صيدلية ٢٤ ساعة', 'توكيل فودافون', 'ورشة تكييف',
+      'مياه معدنية النيل', 'كريب وفطير', 'بقالة زغلول', 'ورقيات ومستلزمات', 'محل خضار الأسطى فتحي',
+      'عطارة الأمير', 'مطعم كبدة الفلاح', 'جزارة النصر', 'أسماك البحر الأحمر'
+    ];
+    const bgs = ['#1f6f4a', '#b8322a', '#1c4e80', '#c9a227', '#6b2d6b', '#20242a',
+      '#0f7b6c', '#a33b0f', '#123c6e', '#7a1f3d', '#2f4858', '#8a5a12',
+      '#3d6b1f', '#0b5563', '#5a1f1f', '#243b53'];
+    const fonts = ['bold 56px "Noto Kufi Arabic", Tahoma, sans-serif', 'bold 52px Tahoma, sans-serif',
+      'bold 50px system-ui, sans-serif', 'bold 54px "Noto Sans Arabic", Tahoma, sans-serif'];
     function signTex(txt, bg, fg) {
       const c = document.createElement('canvas'); c.width = 512; c.height = 128;
       const g = c.getContext('2d');
       g.fillStyle = bg; g.fillRect(0, 0, 512, 128);
       g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(0, 0, 512, 6);
+      g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, 122, 512, 6);
       g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillStyle = fg; g.font = 'bold 56px "Noto Kufi Arabic", Tahoma, sans-serif';
+      g.fillStyle = fg;
+      const f = fonts[Math.floor(Math.random() * fonts.length)];
+      g.font = f;
+      let m = g.measureText(txt).width;
+      if (m > 470) {
+        const px = parseInt(f.match(/(\d+)px/)[1], 10);
+        g.font = f.replace(/(\d+)px/, Math.floor(px * 470 / m) + 'px');
+      }
       g.fillText(txt, 256, 68);
       const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
     }

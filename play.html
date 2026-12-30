@@ -1215,6 +1215,16 @@ const SHIFT_LEN = 400;
   window.__COPIES = copies;
 }
 window.__SHIFT_LEN = SHIFT_LEN;
+function keepStreetUnderBus() {
+  let guard = 0;
+  while ((van.position.x > 200 || van.position.x < -200) && guard++ < 12) {
+    const d = van.position.x > 200 ? SHIFT_LEN : -SHIFT_LEN;
+    van.position.x -= d;
+    if (window.__COPIES) window.__COPIES.position.x -= d;
+    if (window.__SHIFT_X) window.__SHIFT_X(d);
+  }
+}
+window.__KEEP = keepStreetUnderBus;
 window.__SHIFT_X = (d) => {
   const P = window.__PASSENGERS;
   if (!P) return;
@@ -1307,6 +1317,7 @@ setTimeout(() => { if (!window.__ready) render(); }, 5000);
         van.position.x += Math.cos(van.rotation.y) * v * st;
         van.position.z -= Math.sin(van.rotation.y) * v * st;
       }
+      if (window.__KEEP) window.__KEEP();
       C.thr = 0;
     }
   }
@@ -1333,13 +1344,7 @@ setTimeout(() => { if (!window.__ready) render(); }, 5000);
     const yaw = van.rotation.y;
     van.position.x += Math.cos(yaw) * v * dt;
     van.position.z -= Math.sin(yaw) * v * dt;
-    // the street repeats every 400 m, so sliding it by exactly one length is invisible
-    if (van.position.x > 150 || van.position.x < -150) {
-      const d = van.position.x > 150 ? SHIFT_LEN : -SHIFT_LEN;
-      van.position.x -= d;
-      if (window.__COPIES) window.__COPIES.position.x -= d;
-      if (window.__SHIFT_X) window.__SHIFT_X(d);
-    }
+    keepStreetUnderBus();
     fogMat.opacity = Math.min(0.55, (C.fog || 0) / 100 * 0.6);
     if (inside) {
       tmp.set(insideBack ? -2.15 : 0.06, insideBack ? 1.47 : 1.44, insideBack ? 0.02 : 0.10);

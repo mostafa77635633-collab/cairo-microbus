@@ -1,9 +1,26 @@
 <!doctype html>
-<html><head><meta charset="utf-8">
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>محاكي ميكروباص القاهرة — سوّق الميكروباص في شوارع القاهرة</title>
+<meta name="description" content="محاكي ميكروباص القاهرة: العب سواق ميكروباص في شوارع وسط البلد، اركب الركاب، حصّل الأجرة، وواجه الزحمة. لعبة مجانية تفتح من المتصفح على الموبايل.">
 <meta name="theme-color" content="#0b0e12">
 <meta name="mobile-web-app-capable" content="yes">
-<title>محاكي ميكروباص القاهرة</title>
+<meta name="apple-mobile-web-app-title" content="ميكروباص القاهرة">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="og.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="محاكي ميكروباص القاهرة">
+<meta property="og:title" content="محاكي ميكروباص القاهرة">
+<meta property="og:description" content="سوّق ميكروباص في شوارع القاهرة: ركاب، أجرة، زحمة، وكلاكس. العب من المتصفح على الموبايل.">
+<meta property="og:image" content="https://mostafa77635633-collab.github.io/cairo-microbus/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://mostafa77635633-collab.github.io/cairo-microbus/">
+<meta property="og:locale" content="ar_EG">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="محاكي ميكروباص القاهرة">
+<meta name="twitter:description" content="سوّق ميكروباص في شوارع القاهرة: ركاب، أجرة، زحمة، وكلاكس.">
+<meta name="twitter:image" content="https://mostafa77635633-collab.github.io/cairo-microbus/og.png">
 <style>html,body{margin:0;padding:0;overflow:hidden;background:#0b0e12;height:100%;overscroll-behavior:none;-webkit-user-select:none;user-select:none;touch-action:none}canvas{display:block;touch-action:none}</style></head>
 <body>
 <script type="importmap">
@@ -34,7 +51,7 @@ renderer.shadowMap.enabled = QF.shadow && !qs.get('noshadow');
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = parseFloat(qs.get('exp') || '0.92');
+renderer.toneMappingExposure = parseFloat(qs.get('exp') || '1.02');
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -1120,7 +1137,7 @@ if (qs.get('inside')) {
 function render() {
   renderer.render(scene, camera);
   console.log('TRIS ' + renderer.info.render.triangles + ' CALLS ' + renderer.info.render.calls);
-  window.__ready = true; document.title = 'render-ready';
+  window.__ready = true; if (qs.get('test') === '1') document.title = 'render-ready';
 }
 setTimeout(() => { if (!window.__ready) render(); }, 5000);
 // ---- drive loop ----

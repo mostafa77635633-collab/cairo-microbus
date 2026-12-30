@@ -184,7 +184,7 @@
   }
   const startCss = document.createElement('style');
   startCss.textContent = `
-  #startScreen{position:fixed;inset:0;background:rgba(4,7,10,.93);z-index:90;display:none;align-items:center;justify-content:center;
+  #startScreen{position:fixed;inset:0;background:rgba(4,7,10,.62);backdrop-filter:blur(2px);z-index:90;display:none;align-items:center;justify-content:center;
     font-family:system-ui,"Noto Sans Arabic",sans-serif;color:#eaf3f9;padding:20px}
   #startScreen.show{display:flex}
   #startScreen .card{max-width:380px;text-align:center}

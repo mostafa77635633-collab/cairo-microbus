@@ -852,7 +852,7 @@ if (qs.get("street") !== "0") {
   const shutterNor = stex('corrugated_iron_nor_gl.jpg', false, 4, 1);
   const kerbMat = new THREE.MeshStandardMaterial({ color: 0x9d9a92, roughness: 0.9, map: paveCol, roughnessMap: paveRgh, normalMap: paveNor, normalScale: new THREE.Vector2(0.4, 0.4), envMapIntensity: 0.7 });
   const walkMat = new THREE.MeshStandardMaterial({ color: 0xb9b3a6, roughness: 1.0, metalness: 0.0, map: paveCol, roughnessMap: paveRgh, normalMap: paveNor, normalScale: new THREE.Vector2(0.5, 0.5), envMapIntensity: 0.6 });
-  for (let x = -204; x < 204; x += 4.2) {
+  for (let x = -600; x < 600; x += 4.2) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.14), new THREE.MeshStandardMaterial({ color: 0xd8d4c6, roughness: 0.8 }));
     m.rotation.x = -Math.PI / 2; m.position.set(x, 0.011, 0); scene.add(m);
   }
@@ -884,8 +884,8 @@ if (qs.get("street") !== "0") {
   const signBgs = ['#1f6f4a', '#b8322a', '#1c4e80', '#c9a227', '#6b2d6b', '#20242a'];
   const bColors = ['#c9b79a', '#bda98d', '#d5c9b2', '#b0a48f', '#cbbda4', '#9c7f66', '#8f8577'];
   if (!SKIP_GEO) for (let side of [1, -1]) {
-    let x = -200;
-    while (x < 200) {
+    let x = -600;
+    while (x < 600) {
       const w = 7 + Math.random() * 7;
       const h = 8 + Math.random() * 13;
       const tex = facadeTex(bColors[Math.floor(Math.random() * bColors.length)], '#333a41', Math.max(2, Math.round(w / 2.4)), Math.max(3, Math.round(h / 3.1)));
@@ -1127,7 +1127,7 @@ if (qs.get("street") !== "0") {
     const roadMat2 = new THREE.MeshStandardMaterial({ map: aC, roughnessMap: aR, normalMap: aN, normalScale: new THREE.Vector2(0.5, 0.5), color: 0x9a9a9a, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.55, side: THREE.DoubleSide });
     const rpos = [], ruv = [], ridx = [];
     let row = 0;
-    for (let x = -210; x <= 210; x += 2, row++) {
+    for (let x = -610; x <= 610; x += 2, row++) {
       const z0 = cz(x);
       rpos.push(x, 0.002, z0 - ROAD_W / 2, x, 0.002, z0 + ROAD_W / 2);
       ruv.push(x / 7, 0, x / 7, ROAD_W / 7);
@@ -1142,7 +1142,7 @@ if (qs.get("street") !== "0") {
     function curveStrip(zA, zB, y, mat, vSpan) {
       const pos2 = [], uv2 = [], idx2 = [];
       let r = 0;
-      for (let x = -212; x <= 212; x += 2, r++) {
+      for (let x = -610; x <= 610; x += 2, r++) {
         const c = cz(x);
         pos2.push(x, y, c + zA, x, y, c + zB);
         uv2.push(x / 6, 0, x / 6, vSpan);
@@ -1207,23 +1207,9 @@ const world = new THREE.Group();
 scene.add(world);
 window.__WORLD = world;
 const SHIFT_LEN = 400;
-{
-  const copies = new THREE.Group();
-  scene.remove(world); copies.add(world);
-  for (const off of [400, -400]) { const c = world.clone(true); c.position.x = off; copies.add(c); }
-  scene.add(copies);
-  window.__COPIES = copies;
-}
+
 window.__SHIFT_LEN = SHIFT_LEN;
-function keepStreetUnderBus() {
-  let guard = 0;
-  while ((van.position.x > 200 || van.position.x < -200) && guard++ < 12) {
-    const d = van.position.x > 200 ? SHIFT_LEN : -SHIFT_LEN;
-    van.position.x -= d;
-    if (window.__COPIES) window.__COPIES.position.x -= d;
-    if (window.__SHIFT_X) window.__SHIFT_X(d);
-  }
-}
+function keepStreetUnderBus() { /* street is 400 m long; streaming blocks come next */ }
 window.__KEEP = keepStreetUnderBus;
 window.__SHIFT_X = (d) => {
   const P = window.__PASSENGERS;

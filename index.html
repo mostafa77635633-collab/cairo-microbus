@@ -1138,14 +1138,27 @@ if (qs.get("street") !== "0") {
     rg.setAttribute('uv', new THREE.Float32BufferAttribute(ruv, 2));
     rg.setIndex(ridx); rg.computeVertexNormals();
     const road2 = new THREE.Mesh(rg, roadMat2); road2.receiveShadow = true; scene.add(road2);
-    if (!SKIP_GEO) for (const sgn of [1, -1]) {
-      for (let x = -210; x < 210; x += 5) {
-        const mid = x + 2.5, yy = cyaw(mid), zz = cz(mid);
-        const walk = new THREE.Mesh(new THREE.BoxGeometry(5.15, 0.16, 4.2), walkMat);
-        walk.position.set(mid, 0.08, zz + sgn * (ROAD_W / 2 + 2.1)); walk.rotation.y = yy; walk.receiveShadow = true; scene.add(walk);
-        const kerb = new THREE.Mesh(new THREE.BoxGeometry(5.15, 0.22, 0.28), kerbMat);
-        kerb.position.set(mid, 0.11, zz + sgn * (ROAD_W / 2 + 0.14)); kerb.rotation.y = yy; kerb.receiveShadow = true; scene.add(kerb);
+    // one continuous strip that follows the bend, same as the asphalt
+    function curveStrip(zA, zB, y, mat, vSpan) {
+      const pos2 = [], uv2 = [], idx2 = [];
+      let r = 0;
+      for (let x = -212; x <= 212; x += 2, r++) {
+        const c = cz(x);
+        pos2.push(x, y, c + zA, x, y, c + zB);
+        uv2.push(x / 6, 0, x / 6, vSpan);
       }
+      for (let i = 0; i < r - 1; i++) { const a = i * 2, b = a + 1, c2 = a + 2, d = a + 3; idx2.push(a, c2, b, b, c2, d); }
+      const g2 = new THREE.BufferGeometry();
+      g2.setAttribute('position', new THREE.Float32BufferAttribute(pos2, 3));
+      g2.setAttribute('uv', new THREE.Float32BufferAttribute(uv2, 2));
+      g2.setIndex(idx2); g2.computeVertexNormals();
+      const m2 = mat.clone(); m2.side = THREE.DoubleSide;
+      const mesh2 = new THREE.Mesh(g2, m2); mesh2.receiveShadow = true; scene.add(mesh2);
+      return mesh2;
+    }
+    if (!SKIP_GEO) for (const sgn of [1, -1]) {
+      curveStrip(sgn * (ROAD_W / 2), sgn * (ROAD_W / 2 + 4.2), 0.16, walkMat, 4.2 / 6);
+      curveStrip(sgn * (ROAD_W / 2), sgn * (ROAD_W / 2 + 0.30), 0.225, kerbMat, 0.30 / 6);
     }
   }
   scene.fog = new THREE.Fog(0xd8c9ae, QF.fog[0], QF.fog[1] + 40);
@@ -1193,7 +1206,15 @@ const world = new THREE.Group();
 }
 scene.add(world);
 window.__WORLD = world;
-const SHIFT_LEN = 52;
+const SHIFT_LEN = 400;
+{
+  const copies = new THREE.Group();
+  scene.remove(world); copies.add(world);
+  for (const off of [400, -400]) { const c = world.clone(true); c.position.x = off; copies.add(c); }
+  scene.add(copies);
+  window.__COPIES = copies;
+}
+window.__SHIFT_LEN = SHIFT_LEN;
 window.__SHIFT_X = (d) => {
   const P = window.__PASSENGERS;
   if (!P) return;
@@ -1312,6 +1333,13 @@ setTimeout(() => { if (!window.__ready) render(); }, 5000);
     const yaw = van.rotation.y;
     van.position.x += Math.cos(yaw) * v * dt;
     van.position.z -= Math.sin(yaw) * v * dt;
+    // the street repeats every 400 m, so sliding it by exactly one length is invisible
+    if (van.position.x > 150 || van.position.x < -150) {
+      const d = van.position.x > 150 ? SHIFT_LEN : -SHIFT_LEN;
+      van.position.x -= d;
+      if (window.__COPIES) window.__COPIES.position.x -= d;
+      if (window.__SHIFT_X) window.__SHIFT_X(d);
+    }
     fogMat.opacity = Math.min(0.55, (C.fog || 0) / 100 * 0.6);
     if (inside) {
       tmp.set(insideBack ? -2.15 : 0.06, insideBack ? 1.47 : 1.44, insideBack ? 0.02 : 0.10);

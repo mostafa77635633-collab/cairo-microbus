@@ -26,6 +26,11 @@
   .pedal{width:78px;height:78px;border-radius:50%;border:2px solid #3b4a56;background:rgba(12,16,20,.8);color:#eaf3f9;
     font-size:13px;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;touch-action:none}
   .pedal.on{background:#1d6b4f;border-color:#2ee08a}
+  #hornBtn{width:64px;height:64px;border-radius:50%;border:2px solid #7a5b2a;background:rgba(24,18,10,.85);color:#ffd98a;
+    font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;user-select:none;
+    -webkit-user-select:none;touch-action:none}
+  #hornBtn span{font-size:18px;line-height:1}
+  #hornBtn.on{background:#8a5a12;border-color:#ffcc4d;color:#fff}
   #brake.on{background:#7a1f1f;border-color:#ff6b6b}
   #openDash{position:absolute;bottom:16px;left:12px;pointer-events:auto;background:rgba(12,16,20,.85);border:1px solid #3b4a56;
     color:#cfe6f5;border-radius:12px;padding:10px 14px;font-size:13px}
@@ -65,7 +70,7 @@
   const d = document.createElement('div'); d.id = 'dash';
   d.innerHTML = `
   <div id="hud"></div>
-  <div id="pedals"><div class="pedal" id="clutch" style="display:none">كلتش</div><div class="pedal" id="brake">فرامل</div><div class="pedal" id="gas">بنزين</div></div>
+  <div id="pedals"><div class="pedal" id="clutch" style="display:none">كلتش</div><div class="pedal" id="brake">فرامل</div><div class="pedal" id="gas">بنزين</div><div id="hornBtn"><span>📢</span>كلاكس</div></div>
   <div id="openDash">لوحة التحكم</div>
   <div id="panel">
     <div class="sec"><h4>الشاشة الوسط (Toyota Touch)</h4>
@@ -162,6 +167,8 @@
   startScreen.id = 'startScreen';
   startScreen.innerHTML = `<div class="card">
     <h2>محاكي ميكروباص القاهرة</h2>
+    <p style="margin:0 0 2px;color:#ffd98a;font-size:14px">السواق: يوسف «جو»</p>
+    <p class="hint" style="margin:0 0 10px;opacity:.8">«معايا أوريو في الدرج… لو عايز واحدة قول»</p>
     <p>اختار نوع الفتيس قبل ما تبدأ</p>
     <div class="row" style="justify-content:center;gap:10px">
       <button class="pick" data-trans="auto">أوتوماتيك<br><small>P R N D</small></button>
@@ -220,6 +227,30 @@
 
 
   const $ = (id) => document.getElementById(id);
+  let _ac = null, _horn = null;
+  function ac() { if (!_ac) { try { _ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (_ac && _ac.state === 'suspended') _ac.resume(); return _ac; }
+  function hornStart() {
+    const c = ac(); if (!c || _horn) return;
+    const out = c.createGain(); out.gain.value = 0.0001; out.connect(c.destination);
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 0.9; bp.connect(out);
+    const o1 = c.createOscillator(), o2 = c.createOscillator();
+    o1.type = 'sawtooth'; o1.frequency.value = 415; o2.type = 'sawtooth'; o2.frequency.value = 519;
+    const g1 = c.createGain(), g2 = c.createGain(); g1.gain.value = 0.5; g2.gain.value = 0.42;
+    o1.connect(g1); o2.connect(g2); g1.connect(bp); g2.connect(bp);
+    const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 5.5; lg.gain.value = 3.5; lfo.connect(lg); lg.connect(o1.frequency); lg.connect(o2.frequency);
+    o1.start(); o2.start(); lfo.start();
+    const t = c.currentTime;
+    out.gain.cancelScheduledValues(t); out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(0.22, t + 0.02);
+    _horn = { o1, o2, lfo, out, c };
+    if (window.VAN) window.VAN.horn = performance.now();
+  }
+  function hornStop() {
+    if (!_horn) return; const h = _horn; _horn = null; const c = h.c, t = c.currentTime;
+    try { h.out.gain.cancelScheduledValues(t); h.out.gain.setValueAtTime(h.out.gain.value, t); h.out.gain.exponentialRampToValueAtTime(0.0001, t + 0.09); } catch (e) {}
+    setTimeout(() => { try { h.o1.stop(); h.o2.stop(); h.lfo.stop(); h.out.disconnect(); } catch (e) {} }, 140);
+  }
+  function hornBlast(ms) { hornStart(); setTimeout(hornStop, ms || 260); }
+  window.__HORN = { start: hornStart, stop: hornStop };
   const beep = (f, ms) => { try { const c = new (window.AudioContext || window.webkitAudioContext)(); const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; o.type = 'square'; o.connect(g); g.connect(c.destination); g.gain.value = .08; o.start(); setTimeout(() => { o.stop(); c.close(); }, ms); } catch (e) {} };
 
   window.DASH_ACT = (a, v) => act(a, v);
@@ -270,7 +301,7 @@
       case 'vol-': S.vol = Math.max(0, S.vol - 1); break;
       case 'phone': S.page = 'PHONE'; break;
       case 'cruise': S.cruise = !S.cruise; break;
-      case 'horn': S.horn = performance.now(); beep(420, 220); break;
+      case 'horn': S.horn = performance.now(); hornBlast(300); break;
     }
     paint();
   }
@@ -286,14 +317,22 @@
     el.addEventListener('pointercancel', off); el.addEventListener('pointerleave', off);
   };
   hold($('gas'), 'thr'); hold($('brake'), 'brk'); hold($('clutch'), 'clutch');
+  const hb = $('hornBtn');
+  if (hb) {
+    const on = (e) => { e.preventDefault(); hb.classList.add('on'); hornStart(); };
+    const off = (e) => { e.preventDefault(); hb.classList.remove('on'); hornStop(); };
+    hb.addEventListener('pointerdown', on); hb.addEventListener('pointerup', off);
+    hb.addEventListener('pointercancel', off); hb.addEventListener('pointerleave', off);
+  }
   addEventListener('keydown', e => {
     if (e.key === 'ArrowUp' || e.key === 'w') S.thr = 1;
     if (e.key === 'ArrowDown' || e.key === 's') S.brk = 1;
     if (e.key === 'ArrowRight') S.track = (S.track + 1) % TRACKS.length;
-    if (e.key === ' ') { S.horn = performance.now(); beep(420, 200); }
+    if (e.key === ' ' && !e.repeat) { S.horn = performance.now(); hornStart(); }
     if (e.key === 'p') act('gear', 'P'); if (e.key === 'd') act('gear', 'D');
   });
   addEventListener('keyup', e => {
+    if (e.key === ' ') hornStop();
     if (e.key === 'ArrowUp' || e.key === 'w') S.thr = 0;
     if (e.key === 'ArrowDown' || e.key === 's') S.brk = 0;
   });

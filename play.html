@@ -459,12 +459,6 @@ window.__placeStickers = function () {
   sideSticker(-0.34, 1.56, 0.80, 0.34, ['الوجع', 'مصطفى حجاج'], 1);
   sideSticker(0.62, 1.56, 0.72, 0.34, ['نحن أتينا'], -1);
   sideSticker(-0.34, 1.56, 0.80, 0.34, ['الدنيا شمال'], -1);
-  const rear = new THREE.Mesh(new THREE.PlaneGeometry(1.22, 0.44),
-    new THREE.MeshBasicMaterial({ map: neonTex(['سألت كل المجروحين', 'إسماعيل الليثي']), transparent: true, depthWrite: false }));
-  rear.position.set(-2.632, 1.42, 0); rear.rotation.y = -Math.PI / 2; van.add(rear);
-  const rear2 = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.30),
-    new THREE.MeshBasicMaterial({ map: neonTex(['مهرجان القمة', 'فانتا × فيلو']), transparent: true, depthWrite: false }));
-  rear2.position.set(-2.632, 1.06, 0); rear2.rotation.y = -Math.PI / 2; van.add(rear2);
 };
 {
   const deck = rbox(0.07, 0.13, 0.26, 0.02, new THREE.MeshStandardMaterial({ color: 0x101215, roughness: 0.55 }));

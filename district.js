@@ -6,7 +6,7 @@
     const T = window.__THREE, V = window.__VAN, C = window.CAR, scene = V && V.parent;
     if (!T || !V || !scene || !C) { setTimeout(boot, 250); return; }
     const qs = new URLSearchParams(location.search);
-    if (qs.get('district') === '0') return;
+    if (qs.get('district') !== '1') return;   // the district is opt-in; the street scene is the default
 
     // ---------- deterministic random ----------
     let seed = parseInt(qs.get('seed') || '20261230', 10) % 2147483647;

@@ -427,8 +427,9 @@
 
   const RATIOS = [3.5, 2.1, 1.4, 1.0, 0.8];
   let last = performance.now();
-  function tick(now) {
-    let dt = Math.min(0.05, (now - last) / 1000); last = now;
+  // the sim runs in fixed sub-steps so a slow phone does not turn it into slow motion
+  const SIM_STEP = 1 / 60, MAX_CATCHUP = 0.6;
+  function stepSim(dt) {
     const power = S.mode === 'POWER' ? 1.25 : S.mode === 'ECO' ? 0.72 : 1;
     const load = S.thr;
     if (S.engine) {
@@ -465,6 +466,27 @@
     S.odo += S.speed * dt / 3600; S.trip += S.speed * dt / 3600;
     const tgtC = S.thr > 0 ? (6 + S.thr * 14) * (S.eco ? 0.8 : 1) : (S.speed > 1 ? 7 : 0);
     S.cons += (tgtC - S.cons) * dt * 0.6; S.inst = tgtC;
+  }
+  // deterministic check of the drivetrain math: advance the sim by N seconds at 60 Hz
+  window.__SIMTEST = (secs, thr) => {
+    const wasThr = S.thr, wasEng = S.engine, wasGear = S.gear, wasLock = S.lock, wasOdo = S.odo;
+    S.engine = true; S.lock = false; if (S.gear === 'P') S.gear = 'D'; S.thr = thr === undefined ? 1 : thr;
+    const out = {};
+    const marks = [1, 3, 6, 10, 15];
+    let t = 0;
+    for (let i = 0; i < secs * 60; i++) {
+      stepSim(1 / 60); t += 1 / 60;
+      for (const m of marks) if (Math.abs(t - m) < 1e-6) out['t' + m] = { speed: +S.speed.toFixed(1), km: +((S.odo - wasOdo) * 1000).toFixed(1), gear: S.gear + S.ag, rpm: Math.round(S.rpm) };
+    }
+    S.thr = wasThr; S.engine = wasEng; S.gear = wasGear; S.lock = wasLock; S.odo = wasOdo;
+    return out;
+  };
+  function tick(now) {
+    let elapsed = (now - last) / 1000; last = now;
+    if (!isFinite(elapsed) || elapsed < 0) elapsed = 0;
+    if (elapsed > MAX_CATCHUP) elapsed = MAX_CATCHUP;
+    let acc = elapsed;
+    while (acc > 1e-6) { const dt = Math.min(SIM_STEP, acc); stepSim(dt); acc -= dt; }
     paint();
     requestAnimationFrame(tick);
   }

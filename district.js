@@ -13,6 +13,38 @@
     const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
     const rr = (a, b) => a + rnd() * (b - a);
 
+    // ---------- PBR textures (Poly Haven, CC0) ----------
+    const LOWQ = (qs.get('quality') || '') === 'low' || /low/.test(location.search);
+    const TL = new T.TextureLoader();
+    function tex(url, srgb, rx, ry) {
+      const t = TL.load(url);
+      t.wrapS = t.wrapT = T.RepeatWrapping;
+      t.repeat.set(rx || 1, ry || 1);
+      t.anisotropy = 4;
+      if (srgb) t.colorSpace = T.SRGBColorSpace;
+      return t;
+    }
+    function pbrSet(id, rx, ry) {
+      return {
+        diff: tex('./tex/' + id + '_diff.jpg', true, rx, ry),
+        rough: tex('./tex/' + id + '_rough.jpg', false, rx, ry),
+        nor: LOWQ ? null : tex('./tex/' + id + '_nor_gl.jpg', false, rx, ry)
+      };
+    }
+    const wallSets = [
+      pbrSet('beige_wall_001', 1.6, 2.2),
+      pbrSet('beige_wall_002', 1.6, 2.2),
+      pbrSet('concrete_wall_001', 1.4, 2.0)
+    ];
+    const wallMat = (ws, tint) => new T.MeshStandardMaterial({
+      map: ws.diff, roughnessMap: ws.rough, normalMap: ws.nor || null,
+      normalScale: new T.Vector2(0.8, 0.8), color: tint, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.75
+    });
+    const glassMat = new T.MeshStandardMaterial({ color: 0x4a5a68, metalness: 0.8, roughness: 0.14, envMapIntensity: 1.6, side: T.DoubleSide });
+    const shutterSet = pbrSet('corrugated_iron', 2, 1);
+    const walkSet = pbrSet('concrete_pavement', 1, 1);
+    const groundSet = pbrSet('concrete_floor_01', 1, 1);
+
     // ---------- road path: a closed, meandering loop ----------
     function loopPath(radius, wob, n) {
       const pts = [];
@@ -43,9 +75,19 @@
       const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(3, 26);
       t.colorSpace = T.SRGBColorSpace; return t;
     }
-    const roadMat = new T.MeshBasicMaterial({ map: asphalt(), color: 0xb9bcbf, side: T.DoubleSide });
+    const rdCol = tex('./tex/Asphalt012_1K-JPG_Color.jpg', true, 1, 1);
+    const rdRgh = tex('./tex/Asphalt012_1K-JPG_Roughness.jpg', false, 1, 1);
+    const rdNor = LOWQ ? null : tex('./tex/Asphalt012_1K-JPG_NormalGL.jpg', false, 1, 1);
+    const roadMat = new T.MeshStandardMaterial({
+      map: rdCol, roughnessMap: rdRgh, normalMap: rdNor || null, normalScale: new T.Vector2(1.1, 1.1),
+      color: 0xb4b8bc, roughness: 0.95, metalness: 0.0, envMapIntensity: 0.7, side: T.DoubleSide
+    });
     const kerbMat = new T.MeshStandardMaterial({ color: 0xa8a49b, roughness: 0.9, side: T.DoubleSide });
-    const walkMat = new T.MeshStandardMaterial({ color: 0xa9a49a, roughness: 0.95, side: T.DoubleSide });
+    const walkMat = new T.MeshStandardMaterial({
+      map: walkSet.diff, roughnessMap: walkSet.rough, normalMap: walkSet.nor || null,
+      normalScale: new T.Vector2(0.5, 0.5), color: 0xcfc9ba, roughness: 1.0, metalness: 0.0,
+      envMapIntensity: 0.6, side: T.DoubleSide
+    });
     const islandMat = new T.MeshStandardMaterial({ color: 0x4f6b45, roughness: 0.95 });
 
     // ---------- ribbon builder: a strip of width w following the path ----------
@@ -69,7 +111,19 @@
       const geo = new T.BufferGeometry();
       geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
       geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+      // make every triangle wind counter-clockwise seen from above, so the road is
+      // lit from the sky instead of showing its (dark) underside
+      for (let t = 0; t < idx.length; t += 3) {
+        const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+        const ux = pos[b] - pos[a], uz = pos[b + 2] - pos[a + 2];
+        const vx = pos[c] - pos[a], vz = pos[c + 2] - pos[a + 2];
+        const ny = uz * vx - ux * vz;
+        if (ny < 0) { const tmp = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = tmp; }
+      }
       geo.setIndex(idx); geo.computeVertexNormals();
+      const nrm = geo.getAttribute('normal');
+      for (let i = 0; i < nrm.count; i++) nrm.setXYZ(i, 0, 1, 0);
+      nrm.needsUpdate = true;
       const m = new T.Mesh(geo, mat); m.receiveShadow = true; scene.add(m); return m;
     }
 
@@ -140,10 +194,33 @@
           const w = rr(6, 12), h = rr(8, 22), d = rr(7, 10);
           const off = roadW / 2 + 4.6 + d / 2;
           const bx = p.x + nx * off * s, bz = p.z + nz * off * s;
-          const mat = new T.MeshStandardMaterial({ map: facadeTex(facadeCols[Math.floor(rnd() * facadeCols.length)]), roughness: 0.93 });
+          const ws = wallSets[Math.floor(rnd() * wallSets.length)];
+          const tint = new T.Color().setHSL(0.09 + rnd() * 0.04, 0.04 + rnd() * 0.10, 0.86 + rnd() * 0.12);
+          const mat = wallMat(ws, tint);
           const b = new T.Mesh(new T.BoxGeometry(w, h, d), mat);
           b.position.set(bx, h / 2, bz); b.rotation.y = ang; b.castShadow = true; b.receiveShadow = true; scene.add(b);
           blocks.push(b);
+          // real window panes on the road-facing wall (no painted-on windows)
+          {
+            const along = new T.Vector3(Math.cos(ang), 0, -Math.sin(ang));
+            const faceOff = d / 2 + 0.035;
+            const cols = Math.max(2, Math.round(w / 2.7));
+            const colW = w / cols;
+            for (let fy = 3.1; fy < h - 1.5; fy += 3.15) {
+              for (let ci = 0; ci < cols; ci++) {
+                if (rnd() < 0.08) continue;
+                const wx = (ci - (cols - 1) / 2) * colW;
+                const win = new T.Mesh(new T.PlaneGeometry(colW * 0.58, 1.55), glassMat);
+                win.position.set(
+                  bx - nx * s * faceOff + along.x * wx,
+                  fy,
+                  bz - nz * s * faceOff + along.z * wx
+                );
+                win.rotation.y = ang + (s > 0 ? Math.PI : 0);
+                scene.add(win);
+              }
+            }
+          }
           // balcony strips
           for (let fy = 3.4; fy < h - 1.4; fy += 3.2) {
             const bal = new T.Mesh(new T.BoxGeometry(w * 0.62, 0.1, 0.85), new T.MeshStandardMaterial({ color: 0xcfc6b2, roughness: 0.9 }));
@@ -151,7 +228,10 @@
             bal.rotation.y = ang; bal.castShadow = true; scene.add(bal);
           }
           // shopfront + sign facing the road
-          const shop = new T.Mesh(new T.BoxGeometry(w * 0.92, 2.6, 0.2), new T.MeshStandardMaterial({ color: 0x1d2126, roughness: 0.6 }));
+          const shop = new T.Mesh(new T.BoxGeometry(w * 0.92, 2.6, 0.2), new T.MeshStandardMaterial({
+            map: shutterSet.diff, roughnessMap: shutterSet.rough, normalMap: shutterSet.nor || null,
+            color: 0x9aa0a4, roughness: 0.85, metalness: 0.35, envMapIntensity: 0.8
+          }));
           shop.position.set(bx - nx * s * (d / 2 + 0.05), 1.35, bz - nz * s * (d / 2 + 0.05)); shop.rotation.y = ang; scene.add(shop);
           const st = signTex(names[Math.floor(rnd() * names.length)], bgs[Math.floor(rnd() * bgs.length)], '#f7f3e6');
           const sign = new T.Mesh(new T.PlaneGeometry(w * 0.8, 0.6), new T.MeshStandardMaterial({ map: st, roughness: 0.6, emissive: 0xffffff, emissiveMap: st, emissiveIntensity: 0.22 }));
@@ -191,6 +271,30 @@
       }
     }
 
+    // ---------- Cairo smog + a sun shadow that covers the whole district ----------
+    if (scene.fog) { scene.fog.color.set(0xd8c9ae); scene.fog.near = 55; scene.fog.far = 320; }
+    scene.traverse((o) => {
+      if (o.isDirectionalLight && o.castShadow) {
+        o.shadow.camera.left = -85; o.shadow.camera.right = 85;
+        o.shadow.camera.top = 85; o.shadow.camera.bottom = -85;
+        o.shadow.camera.near = 1; o.shadow.camera.far = 300;
+        o.shadow.bias = -0.0022; o.shadow.normalBias = 0.35;
+        if (!LOWQ) o.shadow.mapSize.set(2048, 2048);
+        o.shadow.camera.updateProjectionMatrix();
+      }
+    });
+    // remove leftover single-street strips (the 150 m kerb/walk boxes) that the
+    // street scene still adds: they showed up as dark bands across the district
+    {
+      const kill = [];
+      scene.traverse((o) => {
+        if (!o.isMesh || o === V || !o.geometry) return;
+        const bb = new T.Box3().setFromObject(o), sz = bb.getSize(new T.Vector3());
+        if (sz.x > 120 && sz.y < 0.6 && sz.z < 8) kill.push(o);
+      });
+      for (const o of kill) { o.visible = false; o.parent && o.parent.remove(o); }
+      if (kill.length) console.log('district: removed ' + kill.length + ' street strips');
+    }
     // hide the single-street ground so it does not sit as a dark square in the district
     const og = scene.getObjectByName('streetGround'); if (og) og.visible = false;
     // ---------- build the district ----------
@@ -201,7 +305,11 @@
       gg.fillStyle = '#6d6a63'; gg.fillRect(0, 0, 128, 128);
       for (let i = 0; i < 2200; i++) { const v = 90 + Math.random() * 40; gg.fillStyle = 'rgba(' + v + ',' + (v - 3) + ',' + (v - 8) + ',0.5)'; gg.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); }
       const gt = new T.CanvasTexture(gc); gt.wrapS = gt.wrapT = T.RepeatWrapping; gt.repeat.set(60, 60); gt.colorSpace = T.SRGBColorSpace;
-      const gp = new T.Mesh(new T.PlaneGeometry(620, 620), new T.MeshStandardMaterial({ map: gt, roughness: 1 }));
+      const gDiff = groundSet.diff.clone(); gDiff.needsUpdate = true; gDiff.wrapS = gDiff.wrapT = T.RepeatWrapping; gDiff.repeat.set(120, 120); gDiff.colorSpace = T.SRGBColorSpace;
+      const gRgh = groundSet.rough.clone(); gRgh.needsUpdate = true; gRgh.wrapS = gRgh.wrapT = T.RepeatWrapping; gRgh.repeat.set(120, 120);
+      const gp = new T.Mesh(new T.PlaneGeometry(620, 620), new T.MeshStandardMaterial({
+        map: gDiff, roughnessMap: gRgh, color: 0xa8a294, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.55
+      }));
       gp.rotation.x = -Math.PI / 2; gp.position.y = -0.02; gp.receiveShadow = true; scene.add(gp);
     }
     ribbon(main, 14, 0.02, roadMat, true);          // main avenues: 4 lanes
